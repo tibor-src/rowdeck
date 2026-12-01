@@ -8,6 +8,7 @@ use App\Database\EngineFactory;
 use App\Database\QueryResult;
 use App\Database\TunnelPool;
 use App\Models\SavedConnection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\View\View;
 use InvalidArgumentException;
 use Livewire\Attributes\Layout;
@@ -77,15 +78,11 @@ class Workspace extends Component
     /** @var list<string> */
     public array $expandedDatabases = [];
 
-    /** @var list<string>|null */
-    public ?array $queryColumns = null;
-
-    /** @var list<array<string, mixed>> */
-    public array $queryRows = [];
-
     public ?int $queryAffected = null;
 
     public ?string $queryError = null;
+
+    public bool $queryTruncated = false;
 
     public bool $connectionsCollapsed = false;
 
@@ -332,10 +329,10 @@ class Workspace extends Component
 
     public function runQuery(): void
     {
-        $this->queryColumns = null;
-        $this->queryRows = [];
+        $this->forgetQueryResult();
         $this->queryAffected = null;
         $this->queryError = null;
+        $this->queryTruncated = false;
 
         try {
             $result = $this->engine()->query($this->sql, $this->selectedDatabase);
@@ -374,6 +371,8 @@ class Workspace extends Component
             }
         }
 
+        $storedQuery = $this->storedQueryResult();
+
         return view('livewire.workspace', [
             'connections' => $connections,
             'databases' => $databases,
@@ -381,6 +380,8 @@ class Workspace extends Component
             'columns' => $columns,
             'rowPage' => $page,
             'connected' => $connected,
+            'queryColumns' => $storedQuery?->columns,
+            'queryRows' => $storedQuery === null ? [] : $storedQuery->rows,
         ]);
     }
 
@@ -428,14 +429,37 @@ class Workspace extends Component
     private function applyQueryResult(QueryResult $result): void
     {
         if (! $result->ok) {
+            $this->forgetQueryResult();
             $this->queryError = $result->error;
 
             return;
         }
 
-        $this->queryColumns = $result->columns;
-        $this->queryRows = $result->rows;
+        $this->persistQueryResult($result);
         $this->queryAffected = $result->affectedRows;
+        $this->queryTruncated = $result->truncated;
+    }
+
+    private function queryResultCacheKey(): string
+    {
+        return 'rowdeck.query-result.'.$this->getId();
+    }
+
+    private function persistQueryResult(QueryResult $result): void
+    {
+        Cache::put($this->queryResultCacheKey(), $result, now()->addDay());
+    }
+
+    private function storedQueryResult(): ?QueryResult
+    {
+        $stored = Cache::get($this->queryResultCacheKey());
+
+        return $stored instanceof QueryResult ? $stored : null;
+    }
+
+    private function forgetQueryResult(): void
+    {
+        Cache::forget($this->queryResultCacheKey());
     }
 
     /**
@@ -519,10 +543,10 @@ class Workspace extends Component
         $this->sql = '';
         $this->flash = null;
         $this->error = null;
-        $this->queryColumns = null;
-        $this->queryRows = [];
+        $this->forgetQueryResult();
         $this->queryAffected = null;
         $this->queryError = null;
+        $this->queryTruncated = false;
         $this->clearEditor();
     }
 

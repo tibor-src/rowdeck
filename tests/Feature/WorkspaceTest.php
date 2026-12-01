@@ -2,6 +2,7 @@
 
 use App\Database\ConnectionRepository;
 use App\Database\Driver;
+use App\Database\PdoEngine;
 use App\Livewire\ConnectionForm;
 use App\Livewire\Workspace;
 use App\Models\SavedConnection;
@@ -33,7 +34,7 @@ it('browses a sqlite table, inserts a row with confirmation, and runs a query', 
         'database' => $path,
     ], []);
 
-    Livewire::test(Workspace::class)
+    $component = Livewire::test(Workspace::class)
         ->call('connect', $connection->id)
         ->assertSet('connectionId', $connection->id)
         ->call('selectTable', 'posts')
@@ -48,8 +49,9 @@ it('browses a sqlite table, inserts a row with confirmation, and runs a query', 
         ->assertSet('flash', 'Row inserted.')
         ->set('sql', 'SELECT title FROM posts ORDER BY id DESC')
         ->call('runQuery')
-        ->assertSet('queryError', null)
-        ->assertSet('queryRows.0.title', 'Inserted');
+        ->assertSet('queryError', null);
+
+    expect(queryResultRows($component)[0]['title'] ?? null)->toBe('Inserted');
 });
 
 it('requires confirmation before deleting a row', function () {
@@ -198,19 +200,23 @@ it('runs the query tab against the selected mysql database', function () {
             'username' => $server['username'],
         ], ['password' => $server['password']]);
 
-        Livewire::test(Workspace::class)
+        $component = Livewire::test(Workspace::class)
             ->call('connect', $connection->id)
             ->assertSet('selectedDatabase', $ignored)
             ->call('selectDatabase', $selected)
             ->set('tab', 'query')
             ->set('sql', 'SELECT name FROM selected_items')
             ->call('runQuery')
-            ->assertSet('queryError', null)
-            ->assertSet('queryRows.0.name', 'selected-row')
+            ->assertSet('queryError', null);
+
+        expect(queryResultRows($component)[0]['name'] ?? null)->toBe('selected-row');
+
+        $component
             ->set('sql', 'SELECT DATABASE() AS db')
             ->call('runQuery')
-            ->assertSet('queryError', null)
-            ->assertSet('queryRows.0.db', $selected);
+            ->assertSet('queryError', null);
+
+        expect(queryResultRows($component)[0]['db'] ?? null)->toBe($selected);
     } finally {
         $admin->exec('DROP DATABASE `'.$ignored.'`');
         $admin->exec('DROP DATABASE `'.$selected.'`');
@@ -248,18 +254,71 @@ it('runs a query tab use plus select script against mysql', function () {
 
         $script = "use {$carf};\nselect * from accounts;";
 
-        Livewire::test(Workspace::class)
+        $component = Livewire::test(Workspace::class)
             ->call('connect', $connection->id)
             ->call('selectDatabase', $ignored)
             ->set('tab', 'query')
             ->set('sql', $script)
             ->call('runQuery')
-            ->assertSet('queryError', null)
-            ->assertSet('queryRows.0.name', 'acct');
+            ->assertSet('queryError', null);
+
+        expect(queryResultRows($component)[0]['name'] ?? null)->toBe('acct');
     } finally {
         $admin->exec('DROP DATABASE `'.$ignored.'`');
         $admin->exec('DROP DATABASE `'.$carf.'`');
     }
+});
+
+it('renders capped query results instead of erroring on a large select', function () {
+    $path = sqliteFixture();
+    $pdo = new PDO('sqlite:'.$path, options: [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+    $pdo->exec('CREATE TABLE items (id INTEGER PRIMARY KEY, body TEXT NOT NULL)');
+    $insert = $pdo->prepare('INSERT INTO items (body) VALUES (?)');
+    $long = str_repeat('x', 4000);
+
+    $pdo->beginTransaction();
+    for ($i = 0; $i < 600; $i++) {
+        $insert->execute([$long]);
+    }
+    $pdo->commit();
+
+    $connection = app(ConnectionRepository::class)->create([
+        'name' => 'Fixture',
+        'driver' => 'sqlite',
+        'database' => $path,
+    ], []);
+
+    $component = Livewire::test(Workspace::class)
+        ->call('connect', $connection->id)
+        ->call('selectTable', 'items')
+        ->set('tab', 'query')
+        ->set('sql', 'SELECT id, body FROM items ORDER BY id')
+        ->call('runQuery')
+        ->assertSet('queryError', null)
+        ->assertSet('queryTruncated', true)
+        ->assertSet('queryAffected', PdoEngine::QUERY_MAX_ROWS);
+
+    expect(queryResultRows($component))->toHaveCount(PdoEngine::QUERY_MAX_ROWS)
+        ->and($component->getData())->not->toHaveKey('queryRows')
+        ->and($component->getData())->not->toHaveKey('queryColumns')
+        ->and($component->html())->toContain('data-query-truncated')
+        ->and($component->html())->toContain('>1<')
+        ->and($component->html())->not->toContain(str_repeat('x', 4000));
+
+    $component
+        ->set('sql', 'SELECT id FROM items LIMIT 1')
+        ->call('runQuery')
+        ->assertSet('queryError', null)
+        ->assertSet('queryTruncated', false);
+
+    expect(queryResultRows($component))->toHaveCount(1)
+        ->and((int) queryResultRows($component)[0]['id'])->toBe(1);
+
+    $component
+        ->set('tab', 'browse')
+        ->assertSet('tab', 'browse')
+        ->assertSet('error', null)
+        ->assertSee('items');
 });
 
 it('collapses and expands the connection list', function () {

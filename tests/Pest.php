@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Features\SupportTesting\Testable;
 use Tests\TestCase;
 
 pest()->extend(TestCase::class)
@@ -77,4 +78,17 @@ function markSize(string $tag): int
         ->and((int) $width[1])->toBeGreaterThanOrEqual(16);
 
     return (int) $width[1];
+}
+
+/**
+ * @return list<array<string, mixed>>
+ */
+function queryResultRows(Testable $component): array
+{
+    $rows = $component->viewData('queryRows');
+
+    expect($rows)->toBeArray();
+
+    /** @var list<array<string, mixed>> $rows */
+    return $rows;
 }

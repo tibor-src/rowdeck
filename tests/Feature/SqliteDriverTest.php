@@ -55,7 +55,35 @@ it('runs sqlite queries and returns errors', function () {
         ->and($fail->ok)->toBeFalse()
         ->and($fail->error)->not->toBeNull()
         ->and($script->ok)->toBeTrue()
-        ->and($script->rows[0]['n'])->toBe(2);
+        ->and($script->rows[0]['n'])->toBe(2)
+        ->and($ok->truncated)->toBeFalse();
+});
+
+it('caps query results and truncates oversized cells so the query tab cannot exhaust memory', function () {
+    $path = sqliteFixture();
+    $pdo = new PDO('sqlite:'.$path, options: [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+    $pdo->exec('CREATE TABLE items (id INTEGER PRIMARY KEY, body TEXT NOT NULL, blob TEXT)');
+    $insert = $pdo->prepare('INSERT INTO items (body, blob) VALUES (?, ?)');
+    $long = str_repeat('x', 4000);
+    $binary = "a\0b".str_repeat('y', 100);
+
+    $pdo->beginTransaction();
+    for ($i = 0; $i < PdoEngine::QUERY_MAX_ROWS + 100; $i++) {
+        $insert->execute([$long, $binary]);
+    }
+    $pdo->commit();
+
+    $engine = PdoEngine::sqlite($path);
+    $engine->connect();
+    $result = $engine->query('SELECT id, body, blob FROM items ORDER BY id');
+
+    expect($result->ok)->toBeTrue()
+        ->and($result->truncated)->toBeTrue()
+        ->and($result->rows)->toHaveCount(PdoEngine::QUERY_MAX_ROWS)
+        ->and($result->affectedRows)->toBe(PdoEngine::QUERY_MAX_ROWS)
+        ->and($result->rows[0]['body'])->toEndWith('…')
+        ->and(strlen((string) $result->rows[0]['body']))->toBe(PdoEngine::QUERY_MAX_CELL_BYTES + strlen('…'))
+        ->and($result->rows[0]['blob'])->toBe('(binary '.strlen($binary).' bytes)');
 });
 
 it('opens a saved sqlite connection through the factory without storing the path as a password', function () {
