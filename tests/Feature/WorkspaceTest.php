@@ -154,13 +154,17 @@ it('renders the workspace', function () {
     $this->get('/')->assertOk()->assertSee('Rowdeck');
 });
 
-it('renders the Rowdeck mark in the sidebar, about strip, and window header', function () {
+it('renders the Rowdeck mark once in the sidebar and once in the window header', function () {
     $html = $this->get('/')->assertOk()->getContent();
+    $tags = markTags($html);
 
-    expect(substr_count($html, 'data-rowdeck-mark'))->toBe(3)
+    expect($tags)->toHaveCount(2)
         ->and($html)->toContain('About Rowdeck')
         ->and($html)->toContain('favicon.svg')
-        ->and($html)->toContain('favicon.ico');
+        ->and($html)->toContain('favicon.ico')
+        ->and($html)->not->toContain('<img');
+
+    expect(array_map(fn (string $tag): int => markSize($tag), $tags))->toBe([24, 20]);
 });
 
 it('runs the query tab against the selected mysql database', function () {

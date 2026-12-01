@@ -16,7 +16,7 @@
                 'flex min-w-0 items-center gap-2',
                 'flex-col' => $connectionsCollapsed,
             ])>
-                <x-mark class="h-7 w-7" />
+                <x-mark :size="24" />
                 <div @class(['min-w-0', 'hidden' => $connectionsCollapsed])>
                     <p class="text-sm font-semibold tracking-wide">Rowdeck</p>
                     <p class="text-[11px] text-zinc-500">Local database client</p>
@@ -100,23 +100,12 @@
                 @endforelse
             @endunless
         </div>
-        <div @class([
-            'border-t border-zinc-800',
-            'px-1 py-2' => $connectionsCollapsed,
-            'px-3 py-3' => ! $connectionsCollapsed,
-        ])>
-            <div @class([
-                'flex items-center',
-                'justify-center' => $connectionsCollapsed,
-                'gap-2.5' => ! $connectionsCollapsed,
-            ])>
-                <x-mark class="h-8 w-8" />
-                <div @class(['min-w-0', 'hidden' => $connectionsCollapsed])>
-                    <p class="text-sm font-medium text-zinc-200">About Rowdeck</p>
-                    <p class="text-[11px] text-zinc-500">v{{ config('nativephp.version') }} · SQLite and MySQL</p>
-                </div>
+        @unless ($connectionsCollapsed)
+            <div class="border-t border-zinc-800 px-3 py-3">
+                <p class="text-sm font-medium text-zinc-200">About Rowdeck</p>
+                <p class="text-[11px] text-zinc-500">v{{ config('nativephp.version') }} · SQLite and MySQL</p>
             </div>
-        </div>
+        @endunless
     </aside>
     @unless ($connectionsCollapsed)
         <x-pane-resizer
@@ -130,7 +119,7 @@
     <div class="flex min-w-0 flex-1 flex-col">
         <header class="flex items-center justify-between border-b border-zinc-800 px-4 py-2 text-sm">
             <div class="flex min-w-0 items-center gap-2 text-zinc-300">
-                <x-mark class="h-5 w-5" />
+                <x-mark :size="20" />
                 <div class="truncate">
                 @if ($connected)
                     {{ $connected->name }}
