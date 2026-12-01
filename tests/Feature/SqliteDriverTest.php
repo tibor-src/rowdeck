@@ -47,12 +47,15 @@ it('runs sqlite queries and returns errors', function () {
 
     $ok = $engine->query('SELECT title FROM posts ORDER BY id');
     $fail = $engine->query('SELECT nope FROM missing');
+    $script = $engine->query("SELECT title FROM posts;\nSELECT 2 AS n;");
 
     expect($ok->ok)->toBeTrue()
         ->and($ok->columns)->toBe(['title'])
         ->and($ok->rows[0]['title'])->toBe('Hello')
         ->and($fail->ok)->toBeFalse()
-        ->and($fail->error)->not->toBeNull();
+        ->and($fail->error)->not->toBeNull()
+        ->and($script->ok)->toBeTrue()
+        ->and($script->rows[0]['n'])->toBe(2);
 });
 
 it('opens a saved sqlite connection through the factory without storing the path as a password', function () {

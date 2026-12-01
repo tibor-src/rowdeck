@@ -212,34 +212,51 @@ final class PdoEngine implements Engine
         return $statement->rowCount();
     }
 
-    public function query(string $sql): QueryResult
+    public function query(string $sql, ?string $database = null): QueryResult
     {
-        $sql = trim($sql);
+        $statements = SqlStatements::split($sql);
 
-        if ($sql === '') {
+        if ($statements === []) {
             return QueryResult::failed('SQL is empty.');
         }
 
         try {
-            $statement = $this->pdo()->query($sql);
+            $this->useDatabase($database);
 
-            if ($statement === false) {
-                return QueryResult::failed('The query failed.');
+            $result = QueryResult::succeeded([], [], 0);
+
+            foreach ($statements as $statement) {
+                $result = $this->executeStatement($statement);
+
+                if (! $result->ok) {
+                    return $result;
+                }
             }
 
-            if ($statement->columnCount() > 0) {
-                $rows = $statement->fetchAll();
-                $columns = $rows !== []
-                    ? array_keys($rows[0])
-                    : $this->statementColumns($statement);
-
-                return QueryResult::succeeded($columns, $rows, count($rows));
-            }
-
-            return QueryResult::succeeded([], [], $statement->rowCount());
+            return $result;
         } catch (PDOException $e) {
             return QueryResult::failed($e->getMessage());
         }
+    }
+
+    private function executeStatement(string $sql): QueryResult
+    {
+        $statement = $this->pdo()->query($sql);
+
+        if ($statement === false) {
+            return QueryResult::failed('The query failed.');
+        }
+
+        if ($statement->columnCount() > 0) {
+            $rows = $statement->fetchAll();
+            $columns = $rows !== []
+                ? array_keys($rows[0])
+                : $this->statementColumns($statement);
+
+            return QueryResult::succeeded($columns, $rows, count($rows));
+        }
+
+        return QueryResult::succeeded([], [], $statement->rowCount());
     }
 
     /**
@@ -305,6 +322,21 @@ final class PdoEngine implements Engine
             primary: $row['COLUMN_KEY'] === 'PRI',
             extra: (string) $row['EXTRA'],
         ), $statement->fetchAll()));
+    }
+
+    private function useDatabase(?string $database): void
+    {
+        if ($this->driver !== Driver::Mysql) {
+            return;
+        }
+
+        $schema = $database ?: $this->defaultDatabase;
+
+        if ($schema === null || $schema === '') {
+            return;
+        }
+
+        $this->pdo()->exec('USE '.Identifier::quote($schema, $this->driver));
     }
 
     private function qualify(string $table, ?string $database): string

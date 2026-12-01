@@ -86,3 +86,78 @@ it('opens a saved mysql connection using encrypted credentials', function () {
         $admin->exec('DROP DATABASE `'.$database.'`');
     }
 });
+
+it('runs queries against the selected mysql database instead of the connection default', function () {
+    $server = mysqlServer();
+    $default = 'rowdeck_query_default_'.bin2hex(random_bytes(4));
+    $selected = 'rowdeck_query_selected_'.bin2hex(random_bytes(4));
+    $admin = new PDO(
+        sprintf('mysql:host=%s;port=%d;charset=utf8mb4', $server['host'], $server['port']),
+        $server['username'],
+        $server['password'],
+        [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION],
+    );
+    $admin->exec('CREATE DATABASE `'.$default.'`');
+    $admin->exec('CREATE DATABASE `'.$selected.'`');
+    $admin->exec('CREATE TABLE `'.$default.'`.from_default (id INT PRIMARY KEY, name VARCHAR(50) NOT NULL)');
+    $admin->exec('CREATE TABLE `'.$selected.'`.from_selected (id INT PRIMARY KEY, name VARCHAR(50) NOT NULL)');
+    $admin->exec("INSERT INTO `{$default}`.from_default (id, name) VALUES (1, 'default-row')");
+    $admin->exec("INSERT INTO `{$selected}`.from_selected (id, name) VALUES (1, 'selected-row')");
+
+    try {
+        $engine = PdoEngine::mysql($server['host'], $server['port'], $server['username'], $server['password'], $default);
+        $engine->connect();
+
+        $againstDefault = $engine->query('SELECT name FROM from_selected');
+        $againstSelected = $engine->query('SELECT name FROM from_selected', $selected);
+        $databaseName = $engine->query('SELECT DATABASE() AS db', $selected);
+
+        expect($againstDefault->ok)->toBeFalse()
+            ->and($againstSelected->ok)->toBeTrue()
+            ->and($againstSelected->rows[0]['name'])->toBe('selected-row')
+            ->and($databaseName->ok)->toBeTrue()
+            ->and($databaseName->rows[0]['db'])->toBe($selected);
+
+        $bare = PdoEngine::mysql($server['host'], $server['port'], $server['username'], $server['password'], null);
+        $bare->connect();
+        $fromBare = $bare->query('SELECT name FROM from_selected', $selected);
+
+        expect($fromBare->ok)->toBeTrue()
+            ->and($fromBare->rows[0]['name'])->toBe('selected-row');
+    } finally {
+        $admin->exec('DROP DATABASE `'.$default.'`');
+        $admin->exec('DROP DATABASE `'.$selected.'`');
+    }
+});
+
+it('runs a use plus select script against mysql', function () {
+    $server = mysqlServer();
+    $ignored = 'rowdeck_use_ignored_'.bin2hex(random_bytes(4));
+    $carf = 'rowdeck_use_carf_'.bin2hex(random_bytes(4));
+    $admin = new PDO(
+        sprintf('mysql:host=%s;port=%d;charset=utf8mb4', $server['host'], $server['port']),
+        $server['username'],
+        $server['password'],
+        [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION],
+    );
+    $admin->exec('CREATE DATABASE `'.$ignored.'`');
+    $admin->exec('CREATE DATABASE `'.$carf.'`');
+    $admin->exec('CREATE TABLE `'.$carf.'`.accounts (id INT PRIMARY KEY, name VARCHAR(50) NOT NULL)');
+    $admin->exec("INSERT INTO `{$carf}`.accounts (id, name) VALUES (1, 'acct')");
+
+    try {
+        $engine = PdoEngine::mysql($server['host'], $server['port'], $server['username'], $server['password'], $ignored);
+        $engine->connect();
+
+        $script = "use {$carf};\nselect * from accounts;";
+        $result = $engine->query($script);
+
+        expect($result->ok)->toBeTrue()
+            ->and($result->error)->toBeNull()
+            ->and($result->columns)->toBe(['id', 'name'])
+            ->and($result->rows[0]['name'])->toBe('acct');
+    } finally {
+        $admin->exec('DROP DATABASE `'.$ignored.'`');
+        $admin->exec('DROP DATABASE `'.$carf.'`');
+    }
+});

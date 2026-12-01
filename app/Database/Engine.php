@@ -46,5 +46,5 @@ interface Engine
      */
     public function delete(string $table, ?string $database, array $primaryKey): int;
 
-    public function query(string $sql): QueryResult;
+    public function query(string $sql, ?string $database = null): QueryResult;
 }
