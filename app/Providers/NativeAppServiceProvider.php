@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Desktop\MainWindow;
 use Native\Desktop\Contracts\ProvidesPhpIni;
 use Native\Desktop\Facades\Menu;
 use Native\Desktop\Facades\Window;
@@ -16,13 +17,7 @@ class NativeAppServiceProvider implements ProvidesPhpIni
     {
         Menu::default();
 
-        Window::open()
-            ->title('Rowdeck')
-            ->width(1400)
-            ->height(900)
-            ->minWidth(960)
-            ->minHeight(640)
-            ->rememberState();
+        MainWindow::apply(Window::open())->title('Rowdeck');
     }
 
     /**

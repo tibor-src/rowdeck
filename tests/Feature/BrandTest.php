@@ -63,7 +63,7 @@ it('constrains in-app marks in the workspace even without vite css', function ()
 
     $sizes = array_map(fn (string $tag): int => markSize($tag), $tags);
 
-    expect($sizes)->toBe([24, 20]);
+    expect($sizes)->toBe([20, 24]);
 
     foreach ($tags as $tag) {
         expect($tag)->not->toContain('h-7')
@@ -82,7 +82,7 @@ it('renders two small marks through livewire and not a third about-strip copy', 
         ->and($html)->not->toContain('<img')
         ->and($html)->not->toContain('icon.png');
 
-    expect(array_map(fn (string $tag): int => markSize($tag), $tags))->toBe([24, 20]);
+    expect(array_map(fn (string $tag): int => markSize($tag), $tags))->toBe([20, 24]);
 });
 
 it('excludes the vite hot file from nativephp bundles', function () {

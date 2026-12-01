@@ -166,7 +166,7 @@ it('renders the Rowdeck mark once in the sidebar and once in the window header',
         ->and($html)->toContain('favicon.ico')
         ->and($html)->not->toContain('<img');
 
-    expect(array_map(fn (string $tag): int => markSize($tag), $tags))->toBe([24, 20]);
+    expect(array_map(fn (string $tag): int => markSize($tag), $tags))->toBe([20, 24]);
 });
 
 it('runs the query tab against the selected mysql database', function () {
@@ -395,3 +395,29 @@ it('rejects unknown panes', function () {
     Livewire::test(Workspace::class)
         ->call('resizePane', 'nope', 100);
 })->throws(InvalidArgumentException::class);
+
+it('puts Connected in the window chrome instead of a status banner', function () {
+    $path = sqliteFixture();
+    $connection = app(ConnectionRepository::class)->create([
+        'name' => 'Fixture',
+        'driver' => 'sqlite',
+        'database' => $path,
+    ], []);
+
+    Livewire::test(Workspace::class)
+        ->call('connect', $connection->id)
+        ->assertSeeHtml('data-titlebar')
+        ->assertSeeHtml('data-connection-status="connected"')
+        ->assertSee('Connected')
+        ->assertSee('Disconnect')
+        ->assertSee('Fixture')
+        ->assertDontSee('Connected to Fixture.')
+        ->assertSet('flash', null);
+});
+
+it('does not show Connected until a connection is open', function () {
+    $this->get('/')
+        ->assertOk()
+        ->assertSee('Select a connection')
+        ->assertDontSee('data-connection-status="connected"', false);
+});
