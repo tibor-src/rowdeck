@@ -59,6 +59,9 @@ class Workspace extends Component
 
     public string $confirmAction = '';
 
+    /** @var list<string> */
+    public array $expandedDatabases = [];
+
     /** @var list<string>|null */
     public ?array $queryColumns = null;
 
@@ -107,6 +110,11 @@ class Workspace extends Component
             $this->selectedDatabase = $connection->driver === Driver::Sqlite
                 ? 'main'
                 : ($connection->database ?: null);
+
+            if ($this->selectedDatabase !== null) {
+                $this->expandDatabase($this->selectedDatabase);
+            }
+
             $this->flash = 'Connected to '.$connection->name.'.';
         } catch (Throwable $e) {
             $this->error = $e->getMessage();
@@ -136,13 +144,33 @@ class Workspace extends Component
     public function selectDatabase(string $database): void
     {
         $this->selectedDatabase = $database;
+        $this->expandDatabase($database);
         $this->selectedTable = null;
         $this->page = 1;
         $this->clearEditor();
     }
 
-    public function selectTable(string $table): void
+    public function toggleDatabaseExpanded(string $database): void
     {
+        if (in_array($database, $this->expandedDatabases, true)) {
+            $this->expandedDatabases = array_values(array_filter(
+                $this->expandedDatabases,
+                fn (string $name): bool => $name !== $database,
+            ));
+
+            return;
+        }
+
+        $this->expandDatabase($database);
+    }
+
+    public function selectTable(string $table, ?string $database = null): void
+    {
+        if ($database !== null) {
+            $this->selectedDatabase = $database;
+            $this->expandDatabase($database);
+        }
+
         $this->selectedTable = $table;
         $this->page = 1;
         $this->tab = 'browse';
@@ -281,7 +309,7 @@ class Workspace extends Component
     {
         $connections = SavedConnection::query()->orderBy('name')->get();
         $databases = [];
-        $tables = [];
+        $tablesByDatabase = [];
         $columns = [];
         $page = null;
         $connected = null;
@@ -291,10 +319,7 @@ class Workspace extends Component
                 $connected = SavedConnection::query()->find($this->connectionId);
                 $engine = $this->engine();
                 $databases = $engine->databases();
-
-                if ($this->selectedDatabase) {
-                    $tables = $engine->tables($this->selectedDatabase);
-                }
+                $tablesByDatabase = $this->tablesForExpandedDatabases($engine, $databases);
 
                 if ($this->selectedTable) {
                     $columns = $engine->columns($this->selectedTable, $this->selectedDatabase);
@@ -312,7 +337,7 @@ class Workspace extends Component
         return view('livewire.workspace', [
             'connections' => $connections,
             'databases' => $databases,
-            'tables' => $tables,
+            'tablesByDatabase' => $tablesByDatabase,
             'columns' => $columns,
             'rowPage' => $page,
             'connected' => $connected,
@@ -418,10 +443,37 @@ class Workspace extends Component
         return app(EngineFactory::class)->open($connection)->engine;
     }
 
+    /**
+     * @param  list<string>  $databases
+     * @return array<string, list<string>>
+     */
+    private function tablesForExpandedDatabases(Engine $engine, array $databases): array
+    {
+        $tablesByDatabase = [];
+
+        foreach ($this->expandedDatabases as $database) {
+            if (! in_array($database, $databases, true)) {
+                continue;
+            }
+
+            $tablesByDatabase[$database] = $engine->tables($database);
+        }
+
+        return $tablesByDatabase;
+    }
+
+    private function expandDatabase(string $database): void
+    {
+        if (! in_array($database, $this->expandedDatabases, true)) {
+            $this->expandedDatabases[] = $database;
+        }
+    }
+
     private function resetWorkspaceState(): void
     {
         $this->selectedDatabase = null;
         $this->selectedTable = null;
+        $this->expandedDatabases = [];
         $this->tab = 'browse';
         $this->page = 1;
         $this->sql = '';

@@ -12,13 +12,46 @@
         </div>
         <div class="flex-1 overflow-y-auto p-2">
             @forelse ($connections as $connection)
-                <div class="group mb-1 flex items-center rounded px-2 py-2 text-sm {{ $connectionId === $connection->id ? 'bg-zinc-800 text-white' : 'text-zinc-300 hover:bg-zinc-800/70' }}">
-                    <button type="button" wire:click="connect({{ $connection->id }})" class="min-w-0 flex-1 text-left">
-                        <span class="block truncate">{{ $connection->name }}</span>
-                        <span class="block text-[11px] uppercase tracking-wide text-zinc-500">{{ $connection->driver->value }}</span>
-                    </button>
-                    <button type="button" wire:click="editConnection({{ $connection->id }})" class="hidden rounded px-1 text-xs text-zinc-400 group-hover:inline hover:text-white">Edit</button>
-                    <button type="button" wire:click="deleteConnection({{ $connection->id }})" wire:confirm="Remove this saved connection?" class="hidden rounded px-1 text-xs text-zinc-400 group-hover:inline hover:text-red-400">Del</button>
+                <div class="mb-1" data-connection-node="{{ $connection->id }}">
+                    <div class="group flex items-center rounded px-2 py-2 text-sm {{ $connectionId === $connection->id ? 'bg-zinc-800 text-white' : 'text-zinc-300 hover:bg-zinc-800/70' }}">
+                        <button type="button" wire:click="connect({{ $connection->id }})" class="min-w-0 flex-1 text-left">
+                            <span class="block truncate">{{ $connection->name }}</span>
+                            <span class="block text-[11px] uppercase tracking-wide text-zinc-500">{{ $connection->driver->value }}</span>
+                        </button>
+                        <button type="button" wire:click="editConnection({{ $connection->id }})" class="hidden rounded px-1 text-xs text-zinc-400 group-hover:inline hover:text-white">Edit</button>
+                        <button type="button" wire:click="deleteConnection({{ $connection->id }})" wire:confirm="Remove this saved connection?" class="hidden rounded px-1 text-xs text-zinc-400 group-hover:inline hover:text-red-400">Del</button>
+                    </div>
+                    @if ($connectionId === $connection->id)
+                        <ul class="ml-3 border-l border-zinc-800 py-1" data-schema-tree>
+                            @forelse ($databases as $database)
+                                <li class="mb-0.5" data-database-node="{{ $database }}">
+                                    <div class="flex items-center rounded {{ $selectedDatabase === $database ? 'bg-zinc-800 text-white' : 'text-zinc-400 hover:bg-zinc-800/70 hover:text-zinc-100' }}">
+                                        <button type="button" wire:click="toggleDatabaseExpanded({{ \Illuminate\Support\Js::from($database) }})" class="px-1 text-[10px] text-zinc-500 hover:text-zinc-200" aria-label="{{ in_array($database, $expandedDatabases, true) ? 'Collapse' : 'Expand' }} {{ $database }}">
+                                            {{ in_array($database, $expandedDatabases, true) ? '▾' : '▸' }}
+                                        </button>
+                                        <button type="button" wire:click="selectDatabase({{ \Illuminate\Support\Js::from($database) }})" class="min-w-0 flex-1 truncate py-1 pr-2 text-left text-sm">
+                                            {{ $database }}
+                                        </button>
+                                    </div>
+                                    @if (in_array($database, $expandedDatabases, true))
+                                        <ul class="ml-3 border-l border-zinc-800">
+                                            @forelse ($tablesByDatabase[$database] ?? [] as $table)
+                                                <li>
+                                                    <button type="button" wire:click="selectTable({{ \Illuminate\Support\Js::from($table) }}, {{ \Illuminate\Support\Js::from($database) }})" data-table-node="{{ $table }}" data-parent-database="{{ $database }}" class="mb-0.5 block w-full truncate rounded py-1 pl-3 pr-2 text-left text-sm {{ $selectedTable === $table && $selectedDatabase === $database ? 'bg-sky-950 text-sky-100' : 'text-zinc-400 hover:bg-zinc-900 hover:text-zinc-100' }}">
+                                                        {{ $table }}
+                                                    </button>
+                                                </li>
+                                            @empty
+                                                <li class="px-3 py-1 text-xs text-zinc-600">No tables</li>
+                                            @endforelse
+                                        </ul>
+                                    @endif
+                                </li>
+                            @empty
+                                <li class="px-2 py-1 text-xs text-zinc-600">No databases</li>
+                            @endforelse
+                        </ul>
+                    @endif
                 </div>
             @empty
                 <p class="px-2 py-6 text-center text-xs text-zinc-500">No saved connections yet.</p>
@@ -67,26 +100,6 @@
 
         @if ($connectionId)
             <div class="flex min-h-0 flex-1">
-                <nav class="w-56 shrink-0 overflow-y-auto border-r border-zinc-800 bg-zinc-950/50 p-2 text-sm">
-                    <p class="px-2 pb-1 text-[11px] font-semibold uppercase tracking-wide text-zinc-500">Databases</p>
-                    @foreach ($databases as $database)
-                        <button type="button" wire:click="selectDatabase({{ \Illuminate\Support\Js::from($database) }})" class="mb-0.5 block w-full truncate rounded px-2 py-1 text-left {{ $selectedDatabase === $database ? 'bg-zinc-800 text-white' : 'text-zinc-400 hover:bg-zinc-900 hover:text-zinc-100' }}">
-                            {{ $database }}
-                        </button>
-                    @endforeach
-
-                    @if ($selectedDatabase)
-                        <p class="mt-3 px-2 pb-1 text-[11px] font-semibold uppercase tracking-wide text-zinc-500">Tables</p>
-                        @forelse ($tables as $table)
-                            <button type="button" wire:click="selectTable({{ \Illuminate\Support\Js::from($table) }})" class="mb-0.5 block w-full truncate rounded px-2 py-1 text-left {{ $selectedTable === $table ? 'bg-sky-950 text-sky-100' : 'text-zinc-400 hover:bg-zinc-900 hover:text-zinc-100' }}">
-                                {{ $table }}
-                            </button>
-                        @empty
-                            <p class="px-2 text-xs text-zinc-600">No tables</p>
-                        @endforelse
-                    @endif
-                </nav>
-
                 <section class="flex min-w-0 flex-1 flex-col">
                     <div class="flex gap-1 border-b border-zinc-800 px-3 py-2 text-xs">
                         <button type="button" wire:click="$set('tab', 'browse')" class="rounded px-3 py-1 {{ $tab === 'browse' ? 'bg-zinc-800 text-white' : 'text-zinc-400 hover:text-white' }}">Browse</button>
