@@ -17,6 +17,15 @@ body,
     height: 100%;
 }
 
+svg[data-rowdeck-mark] {
+    display: inline-block;
+    flex-shrink: 0;
+    max-width: 2rem;
+    max-height: 2rem;
+    overflow: hidden;
+    vertical-align: middle;
+}
+
 .pane-resizer-x {
     margin-inline: -2px;
 }

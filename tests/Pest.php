@@ -54,3 +54,27 @@ function sqliteFixture(string $sql = ''): string
 
     return $path;
 }
+
+/**
+ * @return list<string>
+ */
+function markTags(string $html): array
+{
+    preg_match_all('/<svg\b[^>]*\bdata-rowdeck-mark(?:="[^"]*")?[^>]*>/i', $html, $matches);
+
+    return $matches[0];
+}
+
+function markSize(string $tag): int
+{
+    preg_match('/\bwidth="(\d+)"/', $tag, $width);
+    preg_match('/\bheight="(\d+)"/', $tag, $height);
+
+    expect($width[1] ?? null)->not->toBeNull()
+        ->and($height[1] ?? null)->not->toBeNull()
+        ->and((int) $width[1])->toBe((int) $height[1])
+        ->and((int) $width[1])->toBeLessThanOrEqual(28)
+        ->and((int) $width[1])->toBeGreaterThanOrEqual(16);
+
+    return (int) $width[1];
+}
