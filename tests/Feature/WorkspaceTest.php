@@ -421,3 +421,37 @@ it('does not show Connected until a connection is open', function () {
         ->assertSee('Select a connection')
         ->assertDontSee('data-connection-status="connected"', false);
 });
+
+it('keeps query sql when switching tabs, leaving the editor, and running', function () {
+    $path = sqliteFixture();
+    $connection = app(ConnectionRepository::class)->create([
+        'name' => 'Fixture',
+        'driver' => 'sqlite',
+        'database' => $path,
+    ], []);
+
+    $sql = 'SELECT title FROM posts';
+
+    $component = Livewire::test(Workspace::class)
+        ->call('connect', $connection->id)
+        ->call('selectTable', 'posts')
+        ->set('tab', 'query')
+        ->set('sql', $sql)
+        ->assertSet('sql', $sql)
+        ->assertSeeHtml('wire:model.live.blur="sql"')
+        ->assertSeeHtml('data-query-sql')
+        ->set('tab', 'browse')
+        ->assertSet('sql', $sql)
+        ->assertSeeHtml('>'.e($sql).'</textarea>')
+        ->set('tab', 'structure')
+        ->assertSet('sql', $sql)
+        ->set('tab', 'query')
+        ->assertSet('sql', $sql)
+        ->call('runQuery')
+        ->assertSet('queryError', null)
+        ->assertSet('sql', $sql)
+        ->assertSeeHtml('>'.e($sql).'</textarea>');
+
+    expect($component->getData()['sql'] ?? null)->toBe($sql)
+        ->and($component->html())->toContain('data-query-sql');
+});

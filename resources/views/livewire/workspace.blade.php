@@ -164,7 +164,7 @@
                             <button type="button" wire:click="$set('tab', 'query')" class="rounded px-3 py-1 {{ $tab === 'query' ? 'bg-fill text-ink' : 'text-muted hover:text-ink' }}">Query</button>
                         </div>
 
-                        @if ($tab === 'browse')
+                        <div @class(['flex min-h-0 flex-1 flex-col', 'hidden' => $tab !== 'browse'])>
                             @if ($selectedTable && $rowPage)
                                 <div class="flex items-center justify-between border-b border-line bg-surface px-3 py-2 text-xs text-muted">
                                     <div class="flex items-center gap-2">
@@ -205,7 +205,8 @@
                             @else
                                 <div class="flex flex-1 items-center justify-center text-sm text-subtle">Select a table to browse rows.</div>
                             @endif
-                        @elseif ($tab === 'structure')
+                        </div>
+                        <div @class(['flex min-h-0 flex-1 flex-col', 'hidden' => $tab !== 'structure'])>
                             @if ($selectedTable)
                                 <div data-pane="structure" class="flex-1 overflow-auto p-3">
                                     <table class="min-w-full text-left text-sm">
@@ -236,64 +237,64 @@
                             @else
                                 <div class="flex flex-1 items-center justify-center text-sm text-subtle">Select a table to inspect its structure.</div>
                             @endif
-                        @else
-                            <div class="flex min-h-0 flex-1 flex-col">
-                                <textarea
-                                    data-pane="query"
-                                    wire:model="sql"
-                                    wire:keydown.meta.enter="runQuery"
-                                    wire:keydown.ctrl.enter="runQuery"
-                                    placeholder="SELECT * FROM ..."
-                                    class="w-full shrink-0 resize-none border-b border-line bg-raised px-3 py-3 font-mono text-sm text-ink outline-none"
-                                    style="height: {{ $queryHeight }}px"
-                                ></textarea>
-                                <x-pane-resizer
-                                    pane="query"
-                                    direction="vertical"
-                                    :current="$queryHeight"
-                                    :min="\App\Livewire\Workspace::QUERY_MIN"
-                                    :max="\App\Livewire\Workspace::QUERY_MAX"
-                                />
-                                <div class="flex items-center justify-between border-b border-line bg-surface px-3 py-2">
-                                    <span class="text-xs text-subtle">⌘/Ctrl + Enter to run</span>
-                                    <button type="button" wire:click="runQuery" class="rounded bg-accent px-3 py-1 text-sm text-white hover:bg-accent-hover">Run</button>
-                                </div>
-                                <div data-pane="results" class="flex min-h-0 flex-1 flex-col">
-                                    @if ($queryError)
-                                        <pre class="flex-1 overflow-auto p-3 text-sm text-danger">{{ $queryError }}</pre>
-                                    @elseif ($queryColumns !== null)
-                                        <div class="flex items-center justify-between px-3 py-2 text-xs text-subtle">
-                                            {{ $queryAffected }} row(s)
-                                            @if ($queryTruncated)
-                                                <span data-query-truncated>showing first {{ \App\Database\PdoEngine::QUERY_MAX_ROWS }}</span>
-                                            @endif
-                                        </div>
-                                        <div class="min-h-0 flex-1 overflow-auto">
-                                            <table class="min-w-full text-left text-xs">
-                                                <thead class="sticky top-0 bg-surface text-muted">
-                                                    <tr>
+                        </div>
+                        <div @class(['flex min-h-0 flex-1 flex-col', 'hidden' => $tab !== 'query'])>
+                            <textarea
+                                data-pane="query"
+                                data-query-sql
+                                wire:model.live.blur="sql"
+                                wire:keydown.meta.enter="runQuery"
+                                wire:keydown.ctrl.enter="runQuery"
+                                placeholder="SELECT * FROM ..."
+                                class="w-full shrink-0 resize-none border-b border-line bg-raised px-3 py-3 font-mono text-sm text-ink outline-none"
+                                style="height: {{ $queryHeight }}px"
+                            >{{ $sql }}</textarea>
+                            <x-pane-resizer
+                                pane="query"
+                                direction="vertical"
+                                :current="$queryHeight"
+                                :min="\App\Livewire\Workspace::QUERY_MIN"
+                                :max="\App\Livewire\Workspace::QUERY_MAX"
+                            />
+                            <div class="flex items-center justify-between border-b border-line bg-surface px-3 py-2">
+                                <span class="text-xs text-subtle">⌘/Ctrl + Enter to run</span>
+                                <button type="button" wire:click="runQuery" class="rounded bg-accent px-3 py-1 text-sm text-white hover:bg-accent-hover">Run</button>
+                            </div>
+                            <div data-pane="results" class="flex min-h-0 flex-1 flex-col">
+                                @if ($queryError)
+                                    <pre class="flex-1 overflow-auto p-3 text-sm text-danger">{{ $queryError }}</pre>
+                                @elseif ($queryColumns !== null)
+                                    <div class="flex items-center justify-between px-3 py-2 text-xs text-subtle">
+                                        {{ $queryAffected }} row(s)
+                                        @if ($queryTruncated)
+                                            <span data-query-truncated>showing first {{ \App\Database\PdoEngine::QUERY_MAX_ROWS }}</span>
+                                        @endif
+                                    </div>
+                                    <div class="min-h-0 flex-1 overflow-auto">
+                                        <table class="min-w-full text-left text-xs">
+                                            <thead class="sticky top-0 bg-surface text-muted">
+                                                <tr>
+                                                    @foreach ($queryColumns as $column)
+                                                        <th class="px-2 py-2 font-medium">{{ $column }}</th>
+                                                    @endforeach
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                @foreach ($queryRows as $row)
+                                                    <tr class="border-t border-line">
                                                         @foreach ($queryColumns as $column)
-                                                            <th class="px-2 py-2 font-medium">{{ $column }}</th>
+                                                            <td class="max-w-xs truncate px-2 py-1 font-mono">{{ $row[$column] === null ? 'NULL' : (is_scalar($row[$column]) ? $row[$column] : json_encode($row[$column])) }}</td>
                                                         @endforeach
                                                     </tr>
-                                                </thead>
-                                                <tbody>
-                                                    @foreach ($queryRows as $row)
-                                                        <tr class="border-t border-line">
-                                                            @foreach ($queryColumns as $column)
-                                                                <td class="max-w-xs truncate px-2 py-1 font-mono">{{ $row[$column] === null ? 'NULL' : (is_scalar($row[$column]) ? $row[$column] : json_encode($row[$column])) }}</td>
-                                                            @endforeach
-                                                        </tr>
-                                                    @endforeach
-                                                </tbody>
-                                            </table>
-                                        </div>
-                                    @else
-                                        <div class="flex flex-1 items-center justify-center text-sm text-subtle">Run a query to see results.</div>
-                                    @endif
-                                </div>
+                                                @endforeach
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                @else
+                                    <div class="flex flex-1 items-center justify-center text-sm text-subtle">Run a query to see results.</div>
+                                @endif
                             </div>
-                        @endif
+                        </div>
                     </section>
                 </div>
             @else
