@@ -1,0 +1,88 @@
+<?php
+
+use App\Database\ConnectionRepository;
+use App\Database\Driver;
+use App\Database\EngineFactory;
+use App\Database\PdoEngine;
+use App\Database\SecretVault;
+
+beforeEach(function () {
+    if (! mysqlAvailable()) {
+        $this->markTestSkipped('MySQL is not available.');
+    }
+});
+
+it('browses, edits, and queries a mysql database', function () {
+    $server = mysqlServer();
+    $database = 'rowdeck_test_'.bin2hex(random_bytes(4));
+    $admin = new PDO(
+        sprintf('mysql:host=%s;port=%d;charset=utf8mb4', $server['host'], $server['port']),
+        $server['username'],
+        $server['password'],
+        [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION],
+    );
+    $admin->exec('CREATE DATABASE `'.$database.'`');
+
+    try {
+        $engine = PdoEngine::mysql($server['host'], $server['port'], $server['username'], $server['password'], $database);
+        $engine->connect();
+        $engine->query('CREATE TABLE posts (id INT PRIMARY KEY AUTO_INCREMENT, title VARCHAR(255) NOT NULL, body TEXT NULL)');
+        $engine->insert('posts', $database, ['title' => 'Hello', 'body' => 'World']);
+
+        expect($engine->databases())->toContain($database)
+            ->and($engine->tables($database))->toBe(['posts'])
+            ->and($engine->primaryKey('posts', $database))->toBe(['id']);
+
+        $page = $engine->rows('posts', $database, 1, 10);
+        expect($page->total)->toBe(1)->and($page->rows[0]['title'])->toBe('Hello');
+
+        $engine->update('posts', $database, ['id' => 1], ['title' => 'Updated']);
+        $engine->insert('posts', $database, ['title' => 'Second', 'body' => null]);
+        $engine->delete('posts', $database, ['id' => 2]);
+
+        $select = $engine->query('SELECT title FROM posts');
+        $fail = $engine->query('SELECT nope FROM missing');
+
+        expect($engine->rows('posts', $database, 1, 10)->rows[0]['title'])->toBe('Updated')
+            ->and($select->ok)->toBeTrue()
+            ->and($fail->ok)->toBeFalse()
+            ->and($fail->error)->not->toBeNull();
+    } finally {
+        $admin->exec('DROP DATABASE `'.$database.'`');
+    }
+});
+
+it('opens a saved mysql connection using encrypted credentials', function () {
+    $server = mysqlServer();
+    $database = 'rowdeck_saved_'.bin2hex(random_bytes(4));
+    $admin = new PDO(
+        sprintf('mysql:host=%s;port=%d;charset=utf8mb4', $server['host'], $server['port']),
+        $server['username'],
+        $server['password'],
+        [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION],
+    );
+    $admin->exec('CREATE DATABASE `'.$database.'`');
+    $admin->exec('CREATE TABLE `'.$database.'`.items (id INT PRIMARY KEY AUTO_INCREMENT, name VARCHAR(50) NOT NULL)');
+    $admin->exec("INSERT INTO `{$database}`.items (name) VALUES ('alpha')");
+
+    try {
+        $connection = app(ConnectionRepository::class)->create([
+            'name' => 'Herd MySQL',
+            'driver' => Driver::Mysql->value,
+            'host' => $server['host'],
+            'port' => $server['port'],
+            'database' => $database,
+            'username' => $server['username'],
+        ], ['password' => $server['password']]);
+
+        expect($connection->encrypted_secrets)->not->toContain($server['password'] !== '' ? $server['password'] : 'nope');
+
+        $engine = app(EngineFactory::class)->open($connection)->engine;
+        $page = $engine->rows('items', $database, 1, 10);
+
+        expect($page->rows[0]['name'])->toBe('alpha');
+        expect(app(SecretVault::class)->decrypt((string) $connection->getRawOriginal('encrypted_secrets'))['password'])->toBe($server['password']);
+    } finally {
+        $admin->exec('DROP DATABASE `'.$database.'`');
+    }
+});
