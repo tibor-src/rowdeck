@@ -214,34 +214,49 @@ final class PdoEngine implements Engine
 
     public function query(string $sql, ?string $database = null): QueryResult
     {
-        $sql = trim($sql);
+        $statements = SqlStatements::split($sql);
 
-        if ($sql === '') {
+        if ($statements === []) {
             return QueryResult::failed('SQL is empty.');
         }
 
         try {
             $this->useDatabase($database);
 
-            $statement = $this->pdo()->query($sql);
+            $result = QueryResult::succeeded([], [], 0);
 
-            if ($statement === false) {
-                return QueryResult::failed('The query failed.');
+            foreach ($statements as $statement) {
+                $result = $this->executeStatement($statement);
+
+                if (! $result->ok) {
+                    return $result;
+                }
             }
 
-            if ($statement->columnCount() > 0) {
-                $rows = $statement->fetchAll();
-                $columns = $rows !== []
-                    ? array_keys($rows[0])
-                    : $this->statementColumns($statement);
-
-                return QueryResult::succeeded($columns, $rows, count($rows));
-            }
-
-            return QueryResult::succeeded([], [], $statement->rowCount());
+            return $result;
         } catch (PDOException $e) {
             return QueryResult::failed($e->getMessage());
         }
+    }
+
+    private function executeStatement(string $sql): QueryResult
+    {
+        $statement = $this->pdo()->query($sql);
+
+        if ($statement === false) {
+            return QueryResult::failed('The query failed.');
+        }
+
+        if ($statement->columnCount() > 0) {
+            $rows = $statement->fetchAll();
+            $columns = $rows !== []
+                ? array_keys($rows[0])
+                : $this->statementColumns($statement);
+
+            return QueryResult::succeeded($columns, $rows, count($rows));
+        }
+
+        return QueryResult::succeeded([], [], $statement->rowCount());
     }
 
     /**

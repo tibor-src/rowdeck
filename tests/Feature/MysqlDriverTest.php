@@ -129,3 +129,35 @@ it('runs queries against the selected mysql database instead of the connection d
         $admin->exec('DROP DATABASE `'.$selected.'`');
     }
 });
+
+it('runs a use plus select script against mysql', function () {
+    $server = mysqlServer();
+    $ignored = 'rowdeck_use_ignored_'.bin2hex(random_bytes(4));
+    $carf = 'rowdeck_use_carf_'.bin2hex(random_bytes(4));
+    $admin = new PDO(
+        sprintf('mysql:host=%s;port=%d;charset=utf8mb4', $server['host'], $server['port']),
+        $server['username'],
+        $server['password'],
+        [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION],
+    );
+    $admin->exec('CREATE DATABASE `'.$ignored.'`');
+    $admin->exec('CREATE DATABASE `'.$carf.'`');
+    $admin->exec('CREATE TABLE `'.$carf.'`.accounts (id INT PRIMARY KEY, name VARCHAR(50) NOT NULL)');
+    $admin->exec("INSERT INTO `{$carf}`.accounts (id, name) VALUES (1, 'acct')");
+
+    try {
+        $engine = PdoEngine::mysql($server['host'], $server['port'], $server['username'], $server['password'], $ignored);
+        $engine->connect();
+
+        $script = "use {$carf};\nselect * from accounts;";
+        $result = $engine->query($script);
+
+        expect($result->ok)->toBeTrue()
+            ->and($result->error)->toBeNull()
+            ->and($result->columns)->toBe(['id', 'name'])
+            ->and($result->rows[0]['name'])->toBe('acct');
+    } finally {
+        $admin->exec('DROP DATABASE `'.$ignored.'`');
+        $admin->exec('DROP DATABASE `'.$carf.'`');
+    }
+});

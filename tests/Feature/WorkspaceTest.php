@@ -130,3 +130,48 @@ it('runs the query tab against the selected mysql database', function () {
         $admin->exec('DROP DATABASE `'.$selected.'`');
     }
 });
+
+it('runs a query tab use plus select script against mysql', function () {
+    if (! mysqlAvailable()) {
+        $this->markTestSkipped('MySQL is not available.');
+    }
+
+    $server = mysqlServer();
+    $ignored = 'rowdeck_script_ignored_'.bin2hex(random_bytes(4));
+    $carf = 'rowdeck_script_carf_'.bin2hex(random_bytes(4));
+    $admin = new PDO(
+        sprintf('mysql:host=%s;port=%d;charset=utf8mb4', $server['host'], $server['port']),
+        $server['username'],
+        $server['password'],
+        [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION],
+    );
+    $admin->exec('CREATE DATABASE `'.$ignored.'`');
+    $admin->exec('CREATE DATABASE `'.$carf.'`');
+    $admin->exec('CREATE TABLE `'.$carf.'`.accounts (id INT PRIMARY KEY, name VARCHAR(50) NOT NULL)');
+    $admin->exec("INSERT INTO `{$carf}`.accounts (id, name) VALUES (1, 'acct')");
+
+    try {
+        $connection = app(ConnectionRepository::class)->create([
+            'name' => 'Herd MySQL',
+            'driver' => Driver::Mysql->value,
+            'host' => $server['host'],
+            'port' => $server['port'],
+            'database' => $ignored,
+            'username' => $server['username'],
+        ], ['password' => $server['password']]);
+
+        $script = "use {$carf};\nselect * from accounts;";
+
+        Livewire::test(Workspace::class)
+            ->call('connect', $connection->id)
+            ->call('selectDatabase', $ignored)
+            ->set('tab', 'query')
+            ->set('sql', $script)
+            ->call('runQuery')
+            ->assertSet('queryError', null)
+            ->assertSet('queryRows.0.name', 'acct');
+    } finally {
+        $admin->exec('DROP DATABASE `'.$ignored.'`');
+        $admin->exec('DROP DATABASE `'.$carf.'`');
+    }
+});
