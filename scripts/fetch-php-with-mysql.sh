@@ -59,5 +59,5 @@ else
 fi
 
 echo
-echo "Set NATIVEPHP_PHP_BINARY_PATH=php-bin then run:"
+echo "Set NATIVEPHP_PHP_BINARY_PATH=php-bin/ then run:"
 echo "  php artisan native:build mac arm64"
