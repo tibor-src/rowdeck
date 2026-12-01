@@ -5,6 +5,7 @@ use App\Database\Driver;
 use App\Livewire\ConnectionForm;
 use App\Livewire\Workspace;
 use App\Models\SavedConnection;
+use InvalidArgumentException;
 use Livewire\Livewire;
 
 it('saves a sqlite connection from the form without storing a password in plaintext', function () {
@@ -256,3 +257,78 @@ it('runs a query tab use plus select script against mysql', function () {
         $admin->exec('DROP DATABASE `'.$carf.'`');
     }
 });
+
+it('collapses and expands the connection list', function () {
+    $path = sqliteFixture();
+    app(ConnectionRepository::class)->create([
+        'name' => 'Harbor SQLite',
+        'driver' => 'sqlite',
+        'database' => $path,
+    ], []);
+
+    Livewire::test(Workspace::class)
+        ->assertSet('connectionsCollapsed', false)
+        ->assertSee('Harbor SQLite')
+        ->assertSee('Collapse connections')
+        ->assertSeeHtml('data-pane-resize="sidebar"')
+        ->call('toggleConnections')
+        ->assertSet('connectionsCollapsed', true)
+        ->assertDontSee('Harbor SQLite')
+        ->assertSee('Expand connections')
+        ->assertDontSeeHtml('data-pane-resize="sidebar"')
+        ->call('toggleConnections')
+        ->assertSet('connectionsCollapsed', false)
+        ->assertSee('Harbor SQLite')
+        ->assertSeeHtml('data-pane-resize="sidebar"');
+});
+
+it('renders resizable panes for the sidebar, query, results, and the row editor', function () {
+    $path = sqliteFixture();
+    $connection = app(ConnectionRepository::class)->create([
+        'name' => 'Fixture',
+        'driver' => 'sqlite',
+        'database' => $path,
+    ], []);
+
+    $workspace = Livewire::test(Workspace::class)
+        ->call('connect', $connection->id)
+        ->assertSeeHtml('data-pane="connections"')
+        ->assertSeeHtml('data-pane-resize="sidebar"')
+        ->call('selectTable', 'posts')
+        ->assertSeeHtml('data-pane="browse"')
+        ->set('tab', 'structure')
+        ->assertSeeHtml('data-pane="structure"')
+        ->set('tab', 'query')
+        ->assertSeeHtml('data-pane="query"')
+        ->assertSeeHtml('data-pane-resize="query"')
+        ->assertSeeHtml('data-pane="results"')
+        ->call('startInsert')
+        ->assertSeeHtml('data-pane="editor"')
+        ->assertSeeHtml('data-pane-resize="editor"');
+
+    expect($workspace->get('queryHeight'))->toBe(160)
+        ->and($workspace->get('editorHeight'))->toBe(224);
+});
+
+it('clamps pane sizes to their min and max', function () {
+    Livewire::test(Workspace::class)
+        ->call('resizePane', 'sidebar', 50)
+        ->assertSet('sidebarWidth', Workspace::SIDEBAR_MIN)
+        ->call('resizePane', 'sidebar', 900)
+        ->assertSet('sidebarWidth', Workspace::SIDEBAR_MAX)
+        ->call('resizePane', 'query', 10)
+        ->assertSet('queryHeight', Workspace::QUERY_MIN)
+        ->call('resizePane', 'query', 900)
+        ->assertSet('queryHeight', Workspace::QUERY_MAX)
+        ->call('resizePane', 'editor', 10)
+        ->assertSet('editorHeight', Workspace::EDITOR_MIN)
+        ->call('resizePane', 'editor', 900)
+        ->assertSet('editorHeight', Workspace::EDITOR_MAX)
+        ->call('resizePane', 'sidebar', 300)
+        ->assertSet('sidebarWidth', 300);
+});
+
+it('rejects unknown panes', function () {
+    Livewire::test(Workspace::class)
+        ->call('resizePane', 'nope', 100);
+})->throws(InvalidArgumentException::class);
