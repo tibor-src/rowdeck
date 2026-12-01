@@ -6,6 +6,7 @@ use App\Database\PdoEngine;
 use App\Database\SqlStatements;
 use App\Livewire\Workspace;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
+use Illuminate\Support\Facades\Cache;
 use Livewire\Livewire;
 use Livewire\Mechanisms\HandleRequests\HandleRequests;
 
@@ -231,18 +232,86 @@ it('runs the query from the run control and shows results or an empty-sql error'
         ->call('connect', $connection->id)
         ->set('tab', 'query')
         ->assertSeeHtml('data-query-run')
-        ->assertSeeHtml('wire:submit.prevent="runQuery"')
+        ->assertSeeHtml('data-query-form')
+        ->assertSeeHtml('$wire.runQuery($refs.querySql.value)')
+        ->assertSeeHtml('$wire.runQuery($el.value)')
         ->assertSeeHtml('wire:loading.attr="disabled"')
         ->assertSeeHtml('wire:target="runQuery"')
         ->assertSeeHtml('Running…')
+        ->assertSeeHtml('data-query-status="idle"')
         ->set('sql', '')
         ->call('runQuery')
         ->assertSet('queryError', 'SQL is empty.')
         ->assertSee('SQL is empty.')
-        ->set('sql', 'SELECT title FROM posts')
-        ->call('runQuery')
+        ->assertSeeHtml('data-query-status="error"')
+        ->assertSeeHtml('data-query-error')
+        ->call('runQuery', 'SELECT title FROM posts')
+        ->assertSet('sql', 'SELECT title FROM posts')
         ->assertSet('queryError', null)
-        ->assertSee('Hello');
+        ->assertSee('Hello')
+        ->assertSeeHtml('data-query-status="rows"')
+        ->assertSeeHtml('data-query-table')
+        ->assertDontSee('Run a query to see results');
+
+    expect(queryResultRows($component)[0]['title'] ?? null)->toBe('Hello');
+});
+
+it('executes sql from the run control even when the livewire sql property is empty', function () {
+    $path = sqliteFixture();
+    $connection = app(ConnectionRepository::class)->create([
+        'name' => 'Fixture',
+        'driver' => 'sqlite',
+        'database' => $path,
+    ], []);
+
+    $component = Livewire::test(Workspace::class)
+        ->call('connect', $connection->id)
+        ->set('tab', 'query')
+        ->set('sql', '')
+        ->call('runQuery', 'SELECT title FROM posts')
+        ->assertSet('sql', 'SELECT title FROM posts')
+        ->assertSet('queryError', null)
+        ->assertSee('Hello')
+        ->assertSeeHtml('data-query-status="rows"')
+        ->assertDontSee('Run a query to see results');
+
+    expect(queryResultRows($component)[0]['title'] ?? null)->toBe('Hello');
+});
+
+it('shows query rows after run when results go through the database cache store', function () {
+    config(['cache.default' => 'database']);
+    Cache::setDefaultDriver('database');
+
+    $path = sqliteFixture();
+    $connection = app(ConnectionRepository::class)->create([
+        'name' => 'Fixture',
+        'driver' => 'sqlite',
+        'database' => $path,
+    ], []);
+
+    $component = Livewire::test(Workspace::class)
+        ->call('connect', $connection->id)
+        ->set('tab', 'query')
+        ->call('runQuery', 'SELECT title FROM posts')
+        ->assertSet('queryError', null)
+        ->assertSee('Hello')
+        ->assertSeeHtml('data-query-status="rows"')
+        ->assertDontSee('Run a query to see results');
+
+    $cached = Cache::get('rowdeck.query-result.'.$component->instance()->getId());
+
+    expect($cached)->toBeArray()
+        ->and($cached['rows'][0]['title'] ?? null)->toBe('Hello');
+
+    $bag = new ReflectionProperty(Workspace::class, 'queryResultBag');
+    $bag->setValue(null, []);
+
+    $component
+        ->call('$refresh')
+        ->assertSet('queryError', null)
+        ->assertSee('Hello')
+        ->assertSeeHtml('data-query-status="rows"')
+        ->assertDontSee('Run a query to see results');
 
     expect(queryResultRows($component)[0]['title'] ?? null)->toBe('Hello');
 });

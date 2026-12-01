@@ -239,8 +239,8 @@
                             @endif
                         </div>
                         <form
-                            wire:submit.prevent="runQuery"
-                            x-on:submit="$wire.sql = $refs.querySql.value"
+                            data-query-form
+                            x-on:submit.prevent="$wire.runQuery($refs.querySql.value)"
                             @class(['flex min-h-0 flex-1 flex-col', 'hidden' => $tab !== 'query'])
                         >
                             <textarea
@@ -248,8 +248,8 @@
                                 data-pane="query"
                                 data-query-sql
                                 wire:model.live.blur="sql"
-                                x-on:keydown.meta.enter.prevent="$wire.sql = $el.value; $wire.runQuery()"
-                                x-on:keydown.ctrl.enter.prevent="$wire.sql = $el.value; $wire.runQuery()"
+                                x-on:keydown.meta.enter.prevent="$wire.runQuery($el.value)"
+                                x-on:keydown.ctrl.enter.prevent="$wire.runQuery($el.value)"
                                 placeholder="SELECT * FROM ..."
                                 class="w-full shrink-0 resize-none border-b border-line bg-raised px-3 py-3 font-mono text-sm text-ink outline-none"
                                 style="height: {{ $queryHeight }}px"
@@ -269,7 +269,6 @@
                                     wire:loading.attr="disabled"
                                     wire:loading.class="opacity-60 cursor-wait"
                                     wire:target="runQuery"
-                                    x-on:mousedown="$wire.sql = $refs.querySql.value"
                                     class="rounded bg-accent px-3 py-1 text-sm text-white hover:bg-accent-hover disabled:cursor-wait disabled:opacity-60"
                                 >
                                     <span wire:loading.remove wire:target="runQuery">Run</span>
@@ -278,16 +277,16 @@
                             </div>
                             <div data-pane="results" class="flex min-h-0 flex-1 flex-col">
                                 @if ($queryError)
-                                    <pre class="flex-1 overflow-auto p-3 text-sm text-danger">{{ $queryError }}</pre>
+                                    <pre data-query-status="error" data-query-error class="flex-1 overflow-auto p-3 text-sm text-danger">{{ $queryError }}</pre>
                                 @elseif ($queryColumns !== null)
-                                    <div class="flex items-center justify-between px-3 py-2 text-xs text-subtle">
+                                    <div data-query-status="rows" class="flex items-center justify-between px-3 py-2 text-xs text-subtle">
                                         {{ $queryAffected }} row(s)
                                         @if ($queryTruncated)
                                             <span data-query-truncated>showing first {{ \App\Database\PdoEngine::QUERY_MAX_ROWS }}</span>
                                         @endif
                                     </div>
                                     <div class="min-h-0 flex-1 overflow-auto">
-                                        <table class="min-w-full text-left text-xs">
+                                        <table data-query-table class="min-w-full text-left text-xs">
                                             <thead class="sticky top-0 bg-surface text-muted">
                                                 <tr>
                                                     @foreach ($queryColumns as $column)
@@ -307,7 +306,7 @@
                                         </table>
                                     </div>
                                 @else
-                                    <div class="flex flex-1 items-center justify-center text-sm text-subtle">Run a query to see results.</div>
+                                    <div data-query-status="idle" class="flex flex-1 items-center justify-center text-sm text-subtle">Run a query to see results.</div>
                                 @endif
                             </div>
                         </form>
