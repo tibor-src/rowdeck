@@ -212,7 +212,7 @@ final class PdoEngine implements Engine
         return $statement->rowCount();
     }
 
-    public function query(string $sql): QueryResult
+    public function query(string $sql, ?string $database = null): QueryResult
     {
         $sql = trim($sql);
 
@@ -221,6 +221,8 @@ final class PdoEngine implements Engine
         }
 
         try {
+            $this->useDatabase($database);
+
             $statement = $this->pdo()->query($sql);
 
             if ($statement === false) {
@@ -305,6 +307,21 @@ final class PdoEngine implements Engine
             primary: $row['COLUMN_KEY'] === 'PRI',
             extra: (string) $row['EXTRA'],
         ), $statement->fetchAll()));
+    }
+
+    private function useDatabase(?string $database): void
+    {
+        if ($this->driver !== Driver::Mysql) {
+            return;
+        }
+
+        $schema = $database ?: $this->defaultDatabase;
+
+        if ($schema === null || $schema === '') {
+            return;
+        }
+
+        $this->pdo()->exec('USE '.Identifier::quote($schema, $this->driver));
     }
 
     private function qualify(string $table, ?string $database): string

@@ -270,7 +270,7 @@ class Workspace extends Component
         $this->queryError = null;
 
         try {
-            $result = $this->engine()->query($this->sql);
+            $result = $this->engine()->query($this->sql, $this->selectedDatabase);
             $this->applyQueryResult($result);
         } catch (Throwable $e) {
             $this->queryError = $e->getMessage();

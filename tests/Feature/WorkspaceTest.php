@@ -1,6 +1,7 @@
 <?php
 
 use App\Database\ConnectionRepository;
+use App\Database\Driver;
 use App\Livewire\ConnectionForm;
 use App\Livewire\Workspace;
 use App\Models\SavedConnection;
@@ -78,4 +79,54 @@ it('renders the Rowdeck mark in the sidebar, about strip, and window header', fu
         ->and($html)->toContain('About Rowdeck')
         ->and($html)->toContain('favicon.svg')
         ->and($html)->toContain('favicon.ico');
+});
+
+it('runs the query tab against the selected mysql database', function () {
+    if (! mysqlAvailable()) {
+        $this->markTestSkipped('MySQL is not available.');
+    }
+
+    $server = mysqlServer();
+    $ignored = 'rowdeck_ws_ignored_'.bin2hex(random_bytes(4));
+    $selected = 'rowdeck_ws_selected_'.bin2hex(random_bytes(4));
+    $admin = new PDO(
+        sprintf('mysql:host=%s;port=%d;charset=utf8mb4', $server['host'], $server['port']),
+        $server['username'],
+        $server['password'],
+        [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION],
+    );
+    $admin->exec('CREATE DATABASE `'.$ignored.'`');
+    $admin->exec('CREATE DATABASE `'.$selected.'`');
+    $admin->exec('CREATE TABLE `'.$ignored.'`.ignored_items (id INT PRIMARY KEY, name VARCHAR(50) NOT NULL)');
+    $admin->exec('CREATE TABLE `'.$selected.'`.selected_items (id INT PRIMARY KEY, name VARCHAR(50) NOT NULL)');
+    $admin->exec("INSERT INTO `{$ignored}`.ignored_items (id, name) VALUES (1, 'ignored-row')");
+    $admin->exec("INSERT INTO `{$selected}`.selected_items (id, name) VALUES (1, 'selected-row')");
+
+    try {
+        $connection = app(ConnectionRepository::class)->create([
+            'name' => 'Herd MySQL',
+            'driver' => Driver::Mysql->value,
+            'host' => $server['host'],
+            'port' => $server['port'],
+            'database' => $ignored,
+            'username' => $server['username'],
+        ], ['password' => $server['password']]);
+
+        Livewire::test(Workspace::class)
+            ->call('connect', $connection->id)
+            ->assertSet('selectedDatabase', $ignored)
+            ->call('selectDatabase', $selected)
+            ->set('tab', 'query')
+            ->set('sql', 'SELECT name FROM selected_items')
+            ->call('runQuery')
+            ->assertSet('queryError', null)
+            ->assertSet('queryRows.0.name', 'selected-row')
+            ->set('sql', 'SELECT DATABASE() AS db')
+            ->call('runQuery')
+            ->assertSet('queryError', null)
+            ->assertSet('queryRows.0.db', $selected);
+    } finally {
+        $admin->exec('DROP DATABASE `'.$ignored.'`');
+        $admin->exec('DROP DATABASE `'.$selected.'`');
+    }
 });
