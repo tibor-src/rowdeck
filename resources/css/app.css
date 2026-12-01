@@ -16,3 +16,23 @@ body,
 #app {
     height: 100%;
 }
+
+.pane-resizer-x {
+    margin-inline: -2px;
+}
+
+.pane-resizer-y {
+    margin-block: -2px;
+}
+
+body.pane-resizing {
+    user-select: none;
+}
+
+body.pane-resizing-x {
+    cursor: col-resize;
+}
+
+body.pane-resizing-y {
+    cursor: row-resize;
+}

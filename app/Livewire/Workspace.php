@@ -9,6 +9,7 @@ use App\Database\QueryResult;
 use App\Database\TunnelPool;
 use App\Models\SavedConnection;
 use Illuminate\View\View;
+use InvalidArgumentException;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Title;
@@ -20,6 +21,20 @@ use Throwable;
 #[Title('Rowdeck')]
 class Workspace extends Component
 {
+    public const COLLAPSED_SIDEBAR_WIDTH = 52;
+
+    public const SIDEBAR_MIN = 180;
+
+    public const SIDEBAR_MAX = 480;
+
+    public const QUERY_MIN = 80;
+
+    public const QUERY_MAX = 560;
+
+    public const EDITOR_MIN = 120;
+
+    public const EDITOR_MAX = 480;
+
     public ?int $connectionId = null;
 
     public ?string $selectedDatabase = null;
@@ -71,6 +86,14 @@ class Workspace extends Component
     public ?int $queryAffected = null;
 
     public ?string $queryError = null;
+
+    public bool $connectionsCollapsed = false;
+
+    public int $sidebarWidth = 256;
+
+    public int $queryHeight = 160;
+
+    public int $editorHeight = 224;
 
     public function createConnection(): void
     {
@@ -139,6 +162,23 @@ class Workspace extends Component
 
         SavedConnection::query()->whereKey($id)->delete();
         $this->flash = 'Connection removed.';
+    }
+
+    public function toggleConnections(): void
+    {
+        $this->connectionsCollapsed = ! $this->connectionsCollapsed;
+    }
+
+    public function resizePane(string $pane, int $size): void
+    {
+        $size = max(0, $size);
+
+        match ($pane) {
+            'sidebar' => $this->sidebarWidth = max(self::SIDEBAR_MIN, min(self::SIDEBAR_MAX, $size)),
+            'query' => $this->queryHeight = max(self::QUERY_MIN, min(self::QUERY_MAX, $size)),
+            'editor' => $this->editorHeight = max(self::EDITOR_MIN, min(self::EDITOR_MAX, $size)),
+            default => throw new InvalidArgumentException("Unknown pane [{$pane}]."),
+        };
     }
 
     public function selectDatabase(string $database): void
