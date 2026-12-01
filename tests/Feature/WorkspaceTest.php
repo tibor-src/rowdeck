@@ -67,6 +67,87 @@ it('requires confirmation before deleting a row', function () {
         ->assertSet('flash', 'Row deleted.');
 });
 
+it('nests sqlite tables under their database in the connection tree', function () {
+    $path = sqliteFixture('CREATE TABLE comments (id INTEGER PRIMARY KEY, body TEXT)');
+    $connection = app(ConnectionRepository::class)->create([
+        'name' => 'Fixture',
+        'driver' => 'sqlite',
+        'database' => $path,
+    ], []);
+
+    Livewire::test(Workspace::class)
+        ->call('connect', $connection->id)
+        ->assertSet('selectedDatabase', 'main')
+        ->assertSet('expandedDatabases', ['main'])
+        ->assertSeeHtml('data-connection-node="'.$connection->id.'"')
+        ->assertSeeHtmlInOrder([
+            'data-schema-tree',
+            'data-database-node="main"',
+            'data-table-node="comments" data-parent-database="main"',
+            'data-table-node="posts" data-parent-database="main"',
+        ])
+        ->assertDontSeeHtml('>Tables</p>')
+        ->call('selectTable', 'comments', 'main')
+        ->assertSet('selectedTable', 'comments')
+        ->assertSet('selectedDatabase', 'main')
+        ->call('toggleDatabaseExpanded', 'main')
+        ->assertDontSeeHtml('data-table-node="posts"')
+        ->call('toggleDatabaseExpanded', 'main')
+        ->assertSeeHtml('data-table-node="posts" data-parent-database="main"');
+});
+
+it('nests each table under its own database when a connection has more than one', function () {
+    if (! mysqlAvailable()) {
+        $this->markTestSkipped('MySQL is not available.');
+    }
+
+    $server = mysqlServer();
+    $firstDatabase = 'rowdeck_nest_a_'.bin2hex(random_bytes(4));
+    $secondDatabase = 'rowdeck_nest_b_'.bin2hex(random_bytes(4));
+    $admin = new PDO(
+        sprintf('mysql:host=%s;port=%d;charset=utf8mb4', $server['host'], $server['port']),
+        $server['username'],
+        $server['password'],
+        [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION],
+    );
+    $admin->exec('CREATE DATABASE `'.$firstDatabase.'`');
+    $admin->exec('CREATE DATABASE `'.$secondDatabase.'`');
+    $admin->exec('CREATE TABLE `'.$firstDatabase.'`.alpha_items (id INT PRIMARY KEY AUTO_INCREMENT, name VARCHAR(50) NOT NULL)');
+    $admin->exec('CREATE TABLE `'.$secondDatabase.'`.beta_items (id INT PRIMARY KEY AUTO_INCREMENT, name VARCHAR(50) NOT NULL)');
+
+    try {
+        $connection = app(ConnectionRepository::class)->create([
+            'name' => 'Herd MySQL',
+            'driver' => 'mysql',
+            'host' => $server['host'],
+            'port' => $server['port'],
+            'database' => $firstDatabase,
+            'username' => $server['username'],
+        ], ['password' => $server['password']]);
+
+        Livewire::test(Workspace::class)
+            ->call('connect', $connection->id)
+            ->assertSet('selectedDatabase', $firstDatabase)
+            ->assertSeeHtml('data-table-node="alpha_items" data-parent-database="'.$firstDatabase.'"')
+            ->assertDontSeeHtml('data-table-node="beta_items"')
+            ->call('selectDatabase', $secondDatabase)
+            ->assertSeeHtmlInOrder([
+                'data-database-node="'.$firstDatabase.'"',
+                'data-table-node="alpha_items" data-parent-database="'.$firstDatabase.'"',
+                'data-database-node="'.$secondDatabase.'"',
+                'data-table-node="beta_items" data-parent-database="'.$secondDatabase.'"',
+            ])
+            ->assertDontSeeHtml('data-table-node="alpha_items" data-parent-database="'.$secondDatabase.'"')
+            ->assertDontSeeHtml('data-table-node="beta_items" data-parent-database="'.$firstDatabase.'"')
+            ->call('selectTable', 'beta_items', $secondDatabase)
+            ->assertSet('selectedDatabase', $secondDatabase)
+            ->assertSet('selectedTable', 'beta_items');
+    } finally {
+        $admin->exec('DROP DATABASE `'.$firstDatabase.'`');
+        $admin->exec('DROP DATABASE `'.$secondDatabase.'`');
+    }
+});
+
 it('renders the workspace', function () {
     $this->get('/')->assertOk()->assertSee('Rowdeck');
 });
