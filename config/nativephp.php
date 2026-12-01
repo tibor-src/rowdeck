@@ -191,11 +191,11 @@ return [
      * Define your own scripts to run before and after the build process.
      */
     'prebuild' => [
-        'npm run build',
+        'php artisan rowdeck:prepare-frontend',
     ],
 
     'postbuild' => [
-        // 'rm -rf public/build',
+        // Do not delete public/build: that is the production Vite CSS/JS the packaged app must ship.
     ],
 
     /**
