@@ -44,17 +44,54 @@ final class PdoEngine implements Engine
 
     public function connect(): void
     {
+        if ($this->driver === Driver::Mysql && ! extension_loaded('pdo_mysql')) {
+            throw new RuntimeException(
+                'This Rowdeck build cannot connect to MySQL because PHP is missing the pdo_mysql extension.',
+            );
+        }
+
+        $this->pdo = new PDO($this->dsn, $this->username, $this->password, self::pdoOptions($this->driver));
+    }
+
+    /**
+     * @return array<int, mixed>
+     */
+    public static function pdoOptions(Driver $driver): array
+    {
         $options = [
             PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
             PDO::ATTR_EMULATE_PREPARES => false,
         ];
 
-        if ($this->driver === Driver::Mysql) {
-            $options[PDO::MYSQL_ATTR_MULTI_STATEMENTS] = false;
+        if ($driver !== Driver::Mysql) {
+            return $options;
         }
 
-        $this->pdo = new PDO($this->dsn, $this->username, $this->password, $options);
+        $multiStatements = self::mysqlMultiStatementsAttribute();
+
+        if ($multiStatements !== null) {
+            $options[$multiStatements] = false;
+        }
+
+        return $options;
+    }
+
+    private static function mysqlMultiStatementsAttribute(): ?int
+    {
+        if (defined('Pdo\\Mysql::ATTR_MULTI_STATEMENTS')) {
+            $value = constant('Pdo\\Mysql::ATTR_MULTI_STATEMENTS');
+
+            return is_int($value) ? $value : null;
+        }
+
+        if (defined('PDO::MYSQL_ATTR_MULTI_STATEMENTS')) {
+            $value = constant('PDO::MYSQL_ATTR_MULTI_STATEMENTS');
+
+            return is_int($value) ? $value : null;
+        }
+
+        return null;
     }
 
     public function disconnect(): void

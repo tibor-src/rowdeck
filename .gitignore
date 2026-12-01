@@ -23,6 +23,8 @@
 /vendor
 /dist
 /build
+/php-bin
+/nativephp
 /storage/framework/phpstan
 _ide_helper.php
 Homestead.json
