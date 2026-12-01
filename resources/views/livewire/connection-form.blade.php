@@ -23,7 +23,13 @@
             @if ($driver === 'sqlite')
                 <label class="col-span-2 text-xs text-muted">
                     File path
-                    <input wire:model="database" placeholder="/path/to/database.sqlite" class="mt-1 w-full rounded border border-line bg-raised px-3 py-2 font-mono text-sm text-ink" />
+                    <input
+                        wire:model="database"
+                        wire:click="pickSqliteFile"
+                        data-sqlite-path-picker
+                        placeholder="/path/to/database.sqlite"
+                        class="mt-1 w-full cursor-pointer rounded border border-line bg-raised px-3 py-2 font-mono text-sm text-ink"
+                    />
                     @error('database') <span class="text-danger">{{ $message }}</span> @enderror
                 </label>
             @else
