@@ -92,6 +92,11 @@ class Workspace extends Component
 
     public int $editorHeight = 224;
 
+    /**
+     * @var array<string, QueryResult>
+     */
+    private static array $queryResultBag = [];
+
     public function createConnection(): void
     {
         $this->editingConnectionId = null;
@@ -325,12 +330,22 @@ class Workspace extends Component
         }
     }
 
-    public function runQuery(): void
+    public function runQuery(?string $sql = null): void
     {
+        if ($sql !== null) {
+            $this->sql = $sql;
+        }
+
         $this->forgetQueryResult();
         $this->queryAffected = null;
         $this->queryError = null;
         $this->queryTruncated = false;
+
+        if (trim($this->sql) === '') {
+            $this->queryError = 'SQL is empty.';
+
+            return;
+        }
 
         try {
             $result = $this->engine()->query($this->sql, $this->selectedDatabase);
@@ -370,6 +385,10 @@ class Workspace extends Component
         }
 
         $storedQuery = $this->storedQueryResult();
+
+        if ($this->queryError === null && $this->queryAffected !== null && $storedQuery === null) {
+            $this->queryError = 'Query ran but results could not be loaded.';
+        }
 
         return view('livewire.workspace', [
             'connections' => $connections,
@@ -445,18 +464,31 @@ class Workspace extends Component
 
     private function persistQueryResult(QueryResult $result): void
     {
-        Cache::put($this->queryResultCacheKey(), $result, now()->addDay());
+        $id = $this->getId();
+        self::$queryResultBag[$id] = $result;
+        Cache::put($this->queryResultCacheKey(), $result->payload(), now()->addDay());
     }
 
     private function storedQueryResult(): ?QueryResult
     {
-        $stored = Cache::get($this->queryResultCacheKey());
+        $id = $this->getId();
 
-        return $stored instanceof QueryResult ? $stored : null;
+        if (isset(self::$queryResultBag[$id])) {
+            return self::$queryResultBag[$id];
+        }
+
+        $hydrated = QueryResult::fromStored(Cache::get($this->queryResultCacheKey()));
+
+        if ($hydrated instanceof QueryResult) {
+            self::$queryResultBag[$id] = $hydrated;
+        }
+
+        return $hydrated;
     }
 
     private function forgetQueryResult(): void
     {
+        unset(self::$queryResultBag[$this->getId()]);
         Cache::forget($this->queryResultCacheKey());
     }
 
