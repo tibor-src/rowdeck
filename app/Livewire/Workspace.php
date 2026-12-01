@@ -87,6 +87,8 @@ class Workspace extends Component
 
     public ?string $queryError = null;
 
+    public bool $queryTruncated = false;
+
     public bool $connectionsCollapsed = false;
 
     public int $sidebarWidth = 256;
@@ -336,6 +338,7 @@ class Workspace extends Component
         $this->queryRows = [];
         $this->queryAffected = null;
         $this->queryError = null;
+        $this->queryTruncated = false;
 
         try {
             $result = $this->engine()->query($this->sql, $this->selectedDatabase);
@@ -436,6 +439,7 @@ class Workspace extends Component
         $this->queryColumns = $result->columns;
         $this->queryRows = $result->rows;
         $this->queryAffected = $result->affectedRows;
+        $this->queryTruncated = $result->truncated;
     }
 
     /**
@@ -523,6 +527,7 @@ class Workspace extends Component
         $this->queryRows = [];
         $this->queryAffected = null;
         $this->queryError = null;
+        $this->queryTruncated = false;
         $this->clearEditor();
     }
 

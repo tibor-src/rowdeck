@@ -10,6 +10,10 @@ use RuntimeException;
 
 final class PdoEngine implements Engine
 {
+    public const QUERY_MAX_ROWS = 500;
+
+    public const QUERY_MAX_CELL_BYTES = 512;
+
     private ?PDO $pdo = null;
 
     public function __construct(
@@ -247,16 +251,76 @@ final class PdoEngine implements Engine
             return QueryResult::failed('The query failed.');
         }
 
-        if ($statement->columnCount() > 0) {
-            $rows = $statement->fetchAll();
-            $columns = $rows !== []
-                ? array_keys($rows[0])
-                : $this->statementColumns($statement);
-
-            return QueryResult::succeeded($columns, $rows, count($rows));
+        if ($statement->columnCount() === 0) {
+            return QueryResult::succeeded([], [], $statement->rowCount());
         }
 
-        return QueryResult::succeeded([], [], $statement->rowCount());
+        $columns = $this->statementColumns($statement);
+        $rows = [];
+        $truncated = false;
+
+        while ($row = $statement->fetch(PDO::FETCH_ASSOC)) {
+            if (count($rows) >= self::QUERY_MAX_ROWS) {
+                $truncated = true;
+                break;
+            }
+
+            $rows[] = $this->displayRow($row);
+        }
+
+        $statement->closeCursor();
+
+        if ($rows !== []) {
+            $columns = array_keys($rows[0]);
+        }
+
+        return QueryResult::succeeded($columns, $rows, count($rows), $truncated);
+    }
+
+    /**
+     * @param  array<string, mixed>  $row
+     * @return array<string, mixed>
+     */
+    private function displayRow(array $row): array
+    {
+        $displayed = [];
+
+        foreach ($row as $column => $value) {
+            $displayed[(string) $column] = $this->displayValue($value);
+        }
+
+        return $displayed;
+    }
+
+    private function displayValue(mixed $value): mixed
+    {
+        if ($value === null || is_int($value) || is_float($value)) {
+            return $value;
+        }
+
+        if (is_bool($value)) {
+            return $value ? '1' : '0';
+        }
+
+        if (is_string($value)) {
+            if (str_contains($value, "\0")) {
+                return '(binary '.strlen($value).' bytes)';
+            }
+
+            if (strlen($value) > self::QUERY_MAX_CELL_BYTES) {
+                return substr($value, 0, self::QUERY_MAX_CELL_BYTES).'…';
+            }
+
+            return $value;
+        }
+
+        if (is_array($value)) {
+            $json = json_encode($value, JSON_UNESCAPED_UNICODE);
+
+            return is_string($json) ? $this->displayValue($json) : '(array)';
+        }
+
+        return '(unprintable)';
     }
 
     /**

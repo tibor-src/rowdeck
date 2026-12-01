@@ -264,7 +264,12 @@
                                 @if ($queryError)
                                     <pre class="flex-1 overflow-auto p-3 text-sm text-red-400">{{ $queryError }}</pre>
                                 @elseif ($queryColumns !== null)
-                                    <div class="flex items-center justify-between px-3 py-2 text-xs text-zinc-500">{{ $queryAffected }} row(s)</div>
+                                    <div class="flex items-center justify-between px-3 py-2 text-xs text-zinc-500">
+                                        {{ $queryAffected }} row(s)
+                                        @if ($queryTruncated)
+                                            <span data-query-truncated>showing first {{ \App\Database\PdoEngine::QUERY_MAX_ROWS }}</span>
+                                        @endif
+                                    </div>
                                     <div class="min-h-0 flex-1 overflow-auto">
                                         <table class="min-w-full text-left text-xs">
                                             <thead class="sticky top-0 bg-zinc-900 text-zinc-400">
@@ -278,7 +283,7 @@
                                                 @foreach ($queryRows as $row)
                                                     <tr class="border-t border-zinc-800">
                                                         @foreach ($queryColumns as $column)
-                                                            <td class="max-w-xs truncate px-2 py-1 font-mono">{{ $row[$column] === null ? 'NULL' : $row[$column] }}</td>
+                                                            <td class="max-w-xs truncate px-2 py-1 font-mono">{{ $row[$column] === null ? 'NULL' : (is_scalar($row[$column]) ? $row[$column] : json_encode($row[$column])) }}</td>
                                                         @endforeach
                                                     </tr>
                                                 @endforeach

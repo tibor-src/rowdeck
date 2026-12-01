@@ -2,6 +2,7 @@
 
 use App\Database\ConnectionRepository;
 use App\Database\Driver;
+use App\Database\PdoEngine;
 use App\Livewire\ConnectionForm;
 use App\Livewire\Workspace;
 use App\Models\SavedConnection;
@@ -256,6 +257,40 @@ it('runs a query tab use plus select script against mysql', function () {
         $admin->exec('DROP DATABASE `'.$ignored.'`');
         $admin->exec('DROP DATABASE `'.$carf.'`');
     }
+});
+
+it('renders capped query results instead of erroring on a large select', function () {
+    $path = sqliteFixture();
+    $pdo = new PDO('sqlite:'.$path, options: [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+    $pdo->exec('CREATE TABLE items (id INTEGER PRIMARY KEY, body TEXT NOT NULL)');
+    $insert = $pdo->prepare('INSERT INTO items (body) VALUES (?)');
+    $long = str_repeat('x', 4000);
+
+    $pdo->beginTransaction();
+    for ($i = 0; $i < 600; $i++) {
+        $insert->execute([$long]);
+    }
+    $pdo->commit();
+
+    $connection = app(ConnectionRepository::class)->create([
+        'name' => 'Fixture',
+        'driver' => 'sqlite',
+        'database' => $path,
+    ], []);
+
+    $component = Livewire::test(Workspace::class)
+        ->call('connect', $connection->id)
+        ->set('tab', 'query')
+        ->set('sql', 'SELECT id, body FROM items ORDER BY id')
+        ->call('runQuery')
+        ->assertSet('queryError', null)
+        ->assertSet('queryTruncated', true)
+        ->assertSet('queryAffected', PdoEngine::QUERY_MAX_ROWS);
+
+    expect($component->get('queryRows'))->toHaveCount(PdoEngine::QUERY_MAX_ROWS)
+        ->and($component->html())->toContain('data-query-truncated')
+        ->and($component->html())->toContain('>1<')
+        ->and($component->html())->not->toContain(str_repeat('x', 4000));
 });
 
 it('collapses and expands the connection list', function () {
