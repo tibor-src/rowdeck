@@ -8,6 +8,7 @@ use App\Database\OpenSshTunnel;
 use App\Database\PdoEngine;
 use App\Database\SshAuthMethod;
 use App\Database\SshTunnelConfig;
+use App\Desktop\FilePicker;
 use App\Models\SavedConnection;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -71,6 +72,29 @@ class ConnectionForm extends Component
         if ($id) {
             $this->fillFrom(SavedConnection::query()->findOrFail($id));
         }
+    }
+
+    public function pickSqliteFile(FilePicker $picker): void
+    {
+        if ($this->driver !== Driver::Sqlite->value) {
+            return;
+        }
+
+        try {
+            $path = $picker->pickFile(
+                'Select SQLite database',
+                ['SQLite' => ['sqlite', 'db']],
+                $this->database !== '' ? $this->database : null,
+            );
+        } catch (Throwable) {
+            return;
+        }
+
+        if ($path === null || $path === '') {
+            return;
+        }
+
+        $this->database = $path;
     }
 
     public function save(ConnectionRepository $repository): void
