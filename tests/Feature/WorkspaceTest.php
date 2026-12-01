@@ -70,3 +70,12 @@ it('requires confirmation before deleting a row', function () {
 it('renders the workspace', function () {
     $this->get('/')->assertOk()->assertSee('Rowdeck');
 });
+
+it('renders the Rowdeck mark in the sidebar, about strip, and window header', function () {
+    $html = $this->get('/')->assertOk()->getContent();
+
+    expect(substr_count($html, 'data-rowdeck-mark'))->toBe(3)
+        ->and($html)->toContain('About Rowdeck')
+        ->and($html)->toContain('favicon.svg')
+        ->and($html)->toContain('favicon.ico');
+});
