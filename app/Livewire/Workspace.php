@@ -134,8 +134,6 @@ class Workspace extends Component
             if ($this->selectedDatabase !== null) {
                 $this->expandDatabase($this->selectedDatabase);
             }
-
-            $this->flash = 'Connected to '.$connection->name.'.';
         } catch (Throwable $e) {
             $this->error = $e->getMessage();
         }
