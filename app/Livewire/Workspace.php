@@ -332,6 +332,12 @@ class Workspace extends Component
         $this->queryError = null;
         $this->queryTruncated = false;
 
+        if (trim($this->sql) === '') {
+            $this->queryError = 'SQL is empty.';
+
+            return;
+        }
+
         try {
             $result = $this->engine()->query($this->sql, $this->selectedDatabase);
             $this->applyQueryResult($result);

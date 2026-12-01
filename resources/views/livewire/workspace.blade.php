@@ -238,13 +238,18 @@
                                 <div class="flex flex-1 items-center justify-center text-sm text-subtle">Select a table to inspect its structure.</div>
                             @endif
                         </div>
-                        <div @class(['flex min-h-0 flex-1 flex-col', 'hidden' => $tab !== 'query'])>
+                        <form
+                            wire:submit.prevent="runQuery"
+                            x-on:submit="$wire.sql = $refs.querySql.value"
+                            @class(['flex min-h-0 flex-1 flex-col', 'hidden' => $tab !== 'query'])
+                        >
                             <textarea
+                                x-ref="querySql"
                                 data-pane="query"
                                 data-query-sql
                                 wire:model.live.blur="sql"
-                                wire:keydown.meta.enter="runQuery"
-                                wire:keydown.ctrl.enter="runQuery"
+                                x-on:keydown.meta.enter.prevent="$wire.sql = $el.value; $wire.runQuery()"
+                                x-on:keydown.ctrl.enter.prevent="$wire.sql = $el.value; $wire.runQuery()"
                                 placeholder="SELECT * FROM ..."
                                 class="w-full shrink-0 resize-none border-b border-line bg-raised px-3 py-3 font-mono text-sm text-ink outline-none"
                                 style="height: {{ $queryHeight }}px"
@@ -258,7 +263,18 @@
                             />
                             <div class="flex items-center justify-between border-b border-line bg-surface px-3 py-2">
                                 <span class="text-xs text-subtle">⌘/Ctrl + Enter to run</span>
-                                <button type="button" wire:click="runQuery" class="rounded bg-accent px-3 py-1 text-sm text-white hover:bg-accent-hover">Run</button>
+                                <button
+                                    type="submit"
+                                    data-query-run
+                                    wire:loading.attr="disabled"
+                                    wire:loading.class="opacity-60 cursor-wait"
+                                    wire:target="runQuery"
+                                    x-on:mousedown="$wire.sql = $refs.querySql.value"
+                                    class="rounded bg-accent px-3 py-1 text-sm text-white hover:bg-accent-hover disabled:cursor-wait disabled:opacity-60"
+                                >
+                                    <span wire:loading.remove wire:target="runQuery">Run</span>
+                                    <span wire:loading wire:target="runQuery">Running…</span>
+                                </button>
                             </div>
                             <div data-pane="results" class="flex min-h-0 flex-1 flex-col">
                                 @if ($queryError)
@@ -294,7 +310,7 @@
                                     <div class="flex flex-1 items-center justify-center text-sm text-subtle">Run a query to see results.</div>
                                 @endif
                             </div>
-                        </div>
+                        </form>
                     </section>
                 </div>
             @else
