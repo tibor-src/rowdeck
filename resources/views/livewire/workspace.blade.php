@@ -1,9 +1,12 @@
 <div class="relative flex h-full min-h-0">
     <aside class="flex w-64 shrink-0 flex-col border-r border-zinc-800 bg-zinc-900">
         <div class="flex items-center justify-between border-b border-zinc-800 px-3 py-3">
-            <div>
-                <p class="text-sm font-semibold tracking-wide">Rowdeck</p>
-                <p class="text-[11px] text-zinc-500">Local database client</p>
+            <div class="flex min-w-0 items-center gap-2">
+                <x-mark class="h-7 w-7" />
+                <div class="min-w-0">
+                    <p class="text-sm font-semibold tracking-wide">Rowdeck</p>
+                    <p class="text-[11px] text-zinc-500">Local database client</p>
+                </div>
             </div>
             <button type="button" wire:click="createConnection" class="rounded bg-sky-600 px-2 py-1 text-xs font-medium text-white hover:bg-sky-500">New</button>
         </div>
@@ -21,11 +24,22 @@
                 <p class="px-2 py-6 text-center text-xs text-zinc-500">No saved connections yet.</p>
             @endforelse
         </div>
+        <div class="border-t border-zinc-800 px-3 py-3">
+            <div class="flex items-center gap-2.5">
+                <x-mark class="h-8 w-8" />
+                <div class="min-w-0">
+                    <p class="text-sm font-medium text-zinc-200">About Rowdeck</p>
+                    <p class="text-[11px] text-zinc-500">v{{ config('nativephp.version') }} · SQLite and MySQL</p>
+                </div>
+            </div>
+        </div>
     </aside>
 
     <div class="flex min-w-0 flex-1 flex-col">
         <header class="flex items-center justify-between border-b border-zinc-800 px-4 py-2 text-sm">
-            <div class="truncate text-zinc-300">
+            <div class="flex min-w-0 items-center gap-2 text-zinc-300">
+                <x-mark class="h-5 w-5" />
+                <div class="truncate">
                 @if ($connected)
                     {{ $connected->name }}
                     @if ($selectedDatabase)
@@ -37,6 +51,7 @@
                 @else
                     <span class="text-zinc-500">Select a connection</span>
                 @endif
+                </div>
             </div>
             @if ($connectionId)
                 <button type="button" wire:click="disconnect" class="text-xs text-zinc-400 hover:text-white">Disconnect</button>
