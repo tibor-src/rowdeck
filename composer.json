@@ -2,7 +2,7 @@
     "$schema": "https://getcomposer.org/schema.json",
     "name": "tibor-src/rowdeck",
     "type": "project",
-    "description": "A macOS SQLite and MySQL desktop client built with Laravel and NativePHP.",
+    "description": "A SQLite and MySQL desktop client built with Laravel and NativePHP.",
     "keywords": [
         "laravel",
         "framework"
@@ -79,6 +79,10 @@
         "native:dev": [
             "Composer\\Config::disableProcessTimeout",
             "npx concurrently -k -c \"#93c5fd,#c4b5fd\" \"php artisan native:run --no-interaction\" \"npm run dev\" --names=app,vite"
+        ],
+        "release": [
+            "Composer\\Config::disableProcessTimeout",
+            "@php artisan rowdeck:release"
         ]
     },
     "extra": {

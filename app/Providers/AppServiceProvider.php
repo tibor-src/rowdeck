@@ -4,6 +4,8 @@ namespace App\Providers;
 
 use App\Desktop\FilePicker;
 use App\Desktop\NativeFilePicker;
+use App\Release\ArtisanNativePhpPublisher;
+use App\Release\NativePhpPublisher;
 use App\Support\ViteAssets;
 use Illuminate\Support\ServiceProvider;
 
@@ -15,6 +17,7 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->singleton(FilePicker::class, NativeFilePicker::class);
+        $this->app->singleton(NativePhpPublisher::class, ArtisanNativePhpPublisher::class);
     }
 
     /**
