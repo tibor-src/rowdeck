@@ -1,10 +1,32 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" fill="none">
-  <!-- Rowdeck mark: three table rows, middle row selected. Original; not derived from other clients. -->
-  <rect width="32" height="32" rx="8" fill="#18181B"/>
-  <rect x="6" y="7.5" width="4" height="4" rx="1.2" fill="#71717A"/>
-  <rect x="11.5" y="7.5" width="14.5" height="4" rx="2" fill="#71717A"/>
-  <rect x="6" y="14" width="4" height="4" rx="1.2" fill="#0EA5E9"/>
-  <rect x="11.5" y="14" width="14.5" height="4" rx="2" fill="#0EA5E9"/>
-  <rect x="6" y="20.5" width="4" height="4" rx="1.2" fill="#71717A"/>
-  <rect x="11.5" y="20.5" width="14.5" height="4" rx="2" fill="#71717A"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" fill="none">
+  <!-- Rowdeck mark: orange-to-amber R built from horizontal data rows on a charcoal tile. -->
+  <defs>
+    <linearGradient id="rd-tile" x1="512" y1="0" x2="512" y2="1024" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#333335"/>
+      <stop offset="1" stop-color="#1A1A1A"/>
+    </linearGradient>
+    <linearGradient id="rd-r" x1="253" y1="205" x2="816" y2="784" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FD3F03"/>
+      <stop offset="1" stop-color="#FDA002"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" rx="230" fill="url(#rd-tile)"/>
+  <rect x="253" y="205" width="406" height="31" rx="15.50" fill="url(#rd-r)"/>
+  <rect x="253" y="257" width="464" height="30" rx="15.00" fill="url(#rd-r)"/>
+  <rect x="253" y="309" width="486" height="30" rx="15.00" fill="url(#rd-r)"/>
+  <rect x="253" y="361" width="489" height="30" rx="15.00" fill="url(#rd-r)"/>
+  <rect x="253" y="411" width="477" height="31" rx="15.50" fill="url(#rd-r)"/>
+  <rect x="253" y="463" width="440" height="32" rx="16.00" fill="url(#rd-r)"/>
+  <rect x="253" y="518" width="205" height="28" rx="14.00" fill="url(#rd-r)"/>
+  <rect x="485" y="518" width="156" height="28" rx="14.00" fill="url(#rd-r)"/>
+  <rect x="254" y="567" width="241" height="27" rx="13.50" fill="url(#rd-r)"/>
+  <rect x="521" y="567" width="157" height="27" rx="13.50" fill="url(#rd-r)"/>
+  <rect x="254" y="615" width="274" height="27" rx="13.50" fill="url(#rd-r)"/>
+  <rect x="555" y="615" width="159" height="27" rx="13.50" fill="url(#rd-r)"/>
+  <rect x="253" y="663" width="309" height="26" rx="13.00" fill="url(#rd-r)"/>
+  <rect x="589" y="663" width="159" height="26" rx="13.00" fill="url(#rd-r)"/>
+  <rect x="254" y="710" width="343" height="27" rx="13.50" fill="url(#rd-r)"/>
+  <rect x="623" y="710" width="162" height="27" rx="13.50" fill="url(#rd-r)"/>
+  <rect x="255" y="758" width="251" height="27" rx="13.50" fill="url(#rd-r)"/>
+  <rect x="658" y="758" width="158" height="27" rx="13.50" fill="url(#rd-r)"/>
 </svg>

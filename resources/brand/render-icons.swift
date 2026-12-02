@@ -2,8 +2,10 @@
 import AppKit
 import Foundation
 
-/// Rasterizes the Rowdeck mark into NativePHP public/ icon files.
-/// Three table rows on a dark squircle; the middle row is selected.
+/// Rasterizes the Rowdeck orange-R mark into NativePHP public/ icon files.
+/// Uses resources/brand/logo-source.jpg (white corners become transparent)
+/// clipped to a macOS-style squircle. Falls back to a vector draw of the
+/// same horizontal-row R if the JPEG is missing.
 
 let repoRoot = URL(fileURLWithPath: CommandLine.arguments[0])
     .standardizedFileURL
@@ -13,6 +15,7 @@ let repoRoot = URL(fileURLWithPath: CommandLine.arguments[0])
 
 let publicDir = repoRoot.appendingPathComponent("public")
 let brandDir = repoRoot.appendingPathComponent("resources/brand")
+let sourceJpeg = brandDir.appendingPathComponent("logo-source.jpg")
 
 struct RGBA {
     let r: CGFloat
@@ -20,21 +23,40 @@ struct RGBA {
     let b: CGFloat
     let a: CGFloat
 
-    var color: NSColor {
-        NSColor(srgbRed: r, green: g, blue: b, alpha: a)
-    }
-
     var cg: CGColor {
-        color.cgColor
+        NSColor(srgbRed: r, green: g, blue: b, alpha: a).cgColor
     }
 }
 
-let zinc950 = RGBA(r: 9 / 255, g: 9 / 255, b: 11 / 255, a: 1)
-let zinc900 = RGBA(r: 24 / 255, g: 24 / 255, b: 27 / 255, a: 1)
-let zinc800 = RGBA(r: 39 / 255, g: 39 / 255, b: 42 / 255, a: 1)
-let zinc500 = RGBA(r: 113 / 255, g: 113 / 255, b: 122 / 255, a: 1)
-let sky500 = RGBA(r: 14 / 255, g: 165 / 255, b: 233 / 255, a: 1)
-let sky400 = RGBA(r: 56 / 255, g: 189 / 255, b: 248 / 255, a: 1)
+let charcoalTop = RGBA(r: 51 / 255, g: 51 / 255, b: 53 / 255, a: 1)
+let charcoalBottom = RGBA(r: 26 / 255, g: 26 / 255, b: 26 / 255, a: 1)
+let orange = RGBA(r: 253 / 255, g: 63 / 255, b: 3 / 255, a: 1)
+let amber = RGBA(r: 253 / 255, g: 160 / 255, b: 2 / 255, a: 1)
+
+struct Bar {
+    let y: CGFloat
+    let h: CGFloat
+    let x: CGFloat
+    let w: CGFloat
+    let stemX: CGFloat?
+    let stemW: CGFloat?
+}
+
+/// 1024-canvas geometry traced from logo-source.jpg.
+let bars: [Bar] = [
+    Bar(y: 205, h: 31, x: 253, w: 406, stemX: nil, stemW: nil),
+    Bar(y: 257, h: 30, x: 253, w: 464, stemX: nil, stemW: nil),
+    Bar(y: 309, h: 30, x: 253, w: 486, stemX: nil, stemW: nil),
+    Bar(y: 361, h: 30, x: 253, w: 489, stemX: nil, stemW: nil),
+    Bar(y: 411, h: 31, x: 253, w: 477, stemX: nil, stemW: nil),
+    Bar(y: 463, h: 32, x: 253, w: 440, stemX: nil, stemW: nil),
+    Bar(y: 518, h: 28, x: 253, w: 205, stemX: 485, stemW: 156),
+    Bar(y: 567, h: 27, x: 254, w: 241, stemX: 521, stemW: 157),
+    Bar(y: 615, h: 27, x: 254, w: 274, stemX: 555, stemW: 159),
+    Bar(y: 663, h: 26, x: 253, w: 309, stemX: 589, stemW: 159),
+    Bar(y: 710, h: 27, x: 254, w: 343, stemX: 623, stemW: 162),
+    Bar(y: 758, h: 27, x: 255, w: 251, stemX: 658, stemW: 158),
+]
 
 func roundedRect(_ rect: CGRect, radius: CGFloat) -> CGPath {
     CGPath(
@@ -45,115 +67,109 @@ func roundedRect(_ rect: CGRect, radius: CGFloat) -> CGPath {
     )
 }
 
-func drawMark(in ctx: CGContext, canvas: CGFloat) {
+func squirclePath(in rect: CGRect) -> CGPath {
+    roundedRect(rect, radius: rect.width * 0.2237)
+}
+
+func loadSourceImage() -> CGImage? {
+    guard FileManager.default.fileExists(atPath: sourceJpeg.path),
+          let nsImage = NSImage(contentsOf: sourceJpeg),
+          let cg = nsImage.cgImage(forProposedRect: nil, context: nil, hints: nil)
+    else {
+        return nil
+    }
+    return cg
+}
+
+func punchWhite(in ctx: CGContext, width: Int, height: Int, opaque: Bool) {
+    guard let data = ctx.data else { return }
+    let bytesPerRow = ctx.bytesPerRow
+    let ptr = data.bindMemory(to: UInt8.self, capacity: bytesPerRow * height)
+    for y in 0..<height {
+        for x in 0..<width {
+            let i = y * bytesPerRow + x * 4
+            let r = ptr[i]
+            let g = ptr[i + 1]
+            let b = ptr[i + 2]
+            let maxc = max(r, max(g, b))
+            let minc = min(r, min(g, b))
+            let chroma = Int(maxc) - Int(minc)
+            let isNeutral = chroma < 20
+            let isFringe = isNeutral && minc > 70
+            if isFringe {
+                if opaque {
+                    ptr[i] = 26
+                    ptr[i + 1] = 26
+                    ptr[i + 2] = 26
+                    ptr[i + 3] = 255
+                } else {
+                    ptr[i] = 0
+                    ptr[i + 1] = 0
+                    ptr[i + 2] = 0
+                    ptr[i + 3] = 0
+                }
+            }
+        }
+    }
+}
+
+func drawVectorMark(in ctx: CGContext, canvas: CGFloat) {
     ctx.setAllowsAntialiasing(true)
     ctx.setShouldAntialias(true)
 
-    let useShadow = canvas >= 64
-    let insetRatio: CGFloat = canvas >= 256 ? 0.07 : (canvas >= 64 ? 0.05 : 0.03)
-    let inset = canvas * insetRatio
-    let tile = CGRect(x: inset, y: inset, width: canvas - inset * 2, height: canvas - inset * 2)
-    let corner = tile.width * 0.2237
-
-    if useShadow {
-        ctx.saveGState()
-        ctx.setShadow(
-            offset: CGSize(width: 0, height: canvas * 0.018),
-            blur: canvas * 0.035,
-            color: NSColor.black.withAlphaComponent(0.42).cgColor
-        )
-        ctx.setFillColor(zinc900.cg)
-        ctx.addPath(roundedRect(tile, radius: corner))
-        ctx.fillPath()
-        ctx.restoreGState()
-    }
+    let scale = canvas / 1024
+    let tile = CGRect(x: 0, y: 0, width: canvas, height: canvas)
+    let corner = canvas * 0.2237
 
     ctx.saveGState()
     ctx.addPath(roundedRect(tile, radius: corner))
     ctx.clip()
 
-    let gradient = CGGradient(
+    let tileGradient = CGGradient(
         colorsSpace: CGColorSpaceCreateDeviceRGB(),
-        colors: [zinc900.cg, zinc950.cg] as CFArray,
+        colors: [charcoalTop.cg, charcoalBottom.cg] as CFArray,
         locations: [0, 1]
     )!
     ctx.drawLinearGradient(
-        gradient,
-        start: CGPoint(x: tile.midX, y: tile.minY),
-        end: CGPoint(x: tile.midX, y: tile.maxY),
+        tileGradient,
+        start: CGPoint(x: canvas / 2, y: 0),
+        end: CGPoint(x: canvas / 2, y: canvas),
         options: []
     )
 
-    ctx.setStrokeColor(NSColor.white.withAlphaComponent(canvas >= 64 ? 0.08 : 0.06).cgColor)
-    ctx.setLineWidth(max(1, canvas * 0.008))
-    let inner = tile.insetBy(dx: canvas * 0.006, dy: canvas * 0.006)
-    ctx.addPath(roundedRect(inner, radius: corner * 0.92))
-    ctx.strokePath()
+    let rGradient = CGGradient(
+        colorsSpace: CGColorSpaceCreateDeviceRGB(),
+        colors: [orange.cg, amber.cg] as CFArray,
+        locations: [0, 1]
+    )!
 
-    let barHeight = max(2.5, tile.height * (canvas >= 28 ? 0.09 : 0.12))
-    let gap = max(canvas >= 32 ? 2.0 : 1.5, tile.height * (canvas >= 28 ? 0.055 : 0.07))
-    let stack = barHeight * 3 + gap * 2
-    let rowWidth = tile.width * (canvas >= 28 ? 0.64 : 0.7)
-    let rowX = tile.midX - rowWidth / 2
-    var barY = tile.midY - stack / 2
-    let barRadius = barHeight / 2
-    let usePips = canvas >= 28
-    let pip = barHeight
-    let pipGap = max(canvas * 0.012, barHeight * 0.38)
-
-    for index in 0..<3 {
-        let selected = index == 1
-        let pipRect = CGRect(x: rowX, y: barY, width: pip, height: barHeight)
-        let valueRect = usePips
-            ? CGRect(
-                x: rowX + pip + pipGap,
-                y: barY,
-                width: rowWidth - pip - pipGap,
-                height: barHeight
-            )
-            : CGRect(x: rowX, y: barY, width: rowWidth, height: barHeight)
-
-        func fill(_ rect: CGRect) {
-            ctx.addPath(roundedRect(rect, radius: barRadius))
-            if selected, canvas >= 64 {
-                let barGradient = CGGradient(
-                    colorsSpace: CGColorSpaceCreateDeviceRGB(),
-                    colors: [sky400.cg, sky500.cg] as CFArray,
-                    locations: [0, 1]
-                )!
-                ctx.saveGState()
-                ctx.addPath(roundedRect(rect, radius: barRadius))
-                ctx.clip()
-                ctx.drawLinearGradient(
-                    barGradient,
-                    start: CGPoint(x: rect.minX, y: rect.midY),
-                    end: CGPoint(x: rect.maxX, y: rect.midY),
-                    options: []
-                )
-                ctx.restoreGState()
-            } else {
-                ctx.setFillColor(selected ? sky500.cg : zinc500.cg)
-                ctx.fillPath()
-            }
+    ctx.saveGState()
+    for bar in bars {
+        let path = CGMutablePath()
+        path.addPath(roundedRect(
+            CGRect(x: bar.x * scale, y: bar.y * scale, width: bar.w * scale, height: bar.h * scale),
+            radius: bar.h * scale / 2
+        ))
+        if let stemX = bar.stemX, let stemW = bar.stemW {
+            path.addPath(roundedRect(
+                CGRect(x: stemX * scale, y: bar.y * scale, width: stemW * scale, height: bar.h * scale),
+                radius: bar.h * scale / 2
+            ))
         }
-
-        if usePips {
-            fill(pipRect)
-        }
-        fill(valueRect)
-        barY += barHeight + gap
+        ctx.addPath(path)
     }
-
+    ctx.clip()
+    ctx.drawLinearGradient(
+        rGradient,
+        start: CGPoint(x: 253 * scale, y: 205 * scale),
+        end: CGPoint(x: 816 * scale, y: 784 * scale),
+        options: []
+    )
     ctx.restoreGState()
-
-    ctx.setStrokeColor(zinc800.cg)
-    ctx.setLineWidth(max(1, canvas * 0.006))
-    ctx.addPath(roundedRect(tile, radius: corner))
-    ctx.strokePath()
+    ctx.restoreGState()
 }
 
-func renderPng(size: Int, to url: URL) {
-    let scale: CGFloat = 1
+func renderPng(size: Int, to url: URL, opaque: Bool) {
     let pixels = size
     let colorSpace = CGColorSpaceCreateDeviceRGB()
     guard let ctx = CGContext(
@@ -169,10 +185,30 @@ func renderPng(size: Int, to url: URL) {
         exit(1)
     }
 
-    ctx.translateBy(x: 0, y: CGFloat(pixels))
-    ctx.scaleBy(x: scale, y: -scale)
     ctx.clear(CGRect(x: 0, y: 0, width: pixels, height: pixels))
-    drawMark(in: ctx, canvas: CGFloat(pixels))
+
+    let canvas = CGFloat(pixels)
+    let tile = CGRect(x: 0, y: 0, width: canvas, height: canvas)
+    ctx.saveGState()
+    ctx.addPath(squirclePath(in: tile))
+    ctx.clip()
+
+    if opaque {
+        ctx.setFillColor(charcoalBottom.cg)
+        ctx.fill(tile)
+    }
+
+    if let source = loadSourceImage() {
+        ctx.interpolationQuality = .high
+        ctx.draw(source, in: tile)
+    } else {
+        ctx.translateBy(x: 0, y: canvas)
+        ctx.scaleBy(x: 1, y: -1)
+        drawVectorMark(in: ctx, canvas: canvas)
+    }
+    ctx.restoreGState()
+
+    punchWhite(in: ctx, width: pixels, height: pixels, opaque: opaque)
 
     guard let image = ctx.makeImage() else {
         fputs("Failed to make image for \(size)px\n", stderr)
@@ -202,10 +238,10 @@ func run(_ launchPath: String, _ arguments: [String]) {
 try FileManager.default.createDirectory(at: publicDir, withIntermediateDirectories: true)
 
 let iconPng = publicDir.appendingPathComponent("icon.png")
-renderPng(size: 1024, to: iconPng)
+renderPng(size: 1024, to: iconPng, opaque: false)
 
 let appleTouch = publicDir.appendingPathComponent("apple-touch-icon.png")
-renderPng(size: 180, to: appleTouch)
+renderPng(size: 180, to: appleTouch, opaque: true)
 
 let iconset = brandDir.appendingPathComponent("Rowdeck.iconset")
 try? FileManager.default.removeItem(at: iconset)
@@ -225,7 +261,7 @@ let iconsetSizes: [(String, Int)] = [
 ]
 
 for (name, size) in iconsetSizes {
-    renderPng(size: size, to: iconset.appendingPathComponent(name))
+    renderPng(size: size, to: iconset.appendingPathComponent(name), opaque: false)
 }
 
 let icns = publicDir.appendingPathComponent("icon.icns")
@@ -233,7 +269,7 @@ run("/usr/bin/iconutil", ["-c", "icns", "-o", icns.path, iconset.path])
 
 let icoPngs = [16, 32, 48, 256].map { size -> String in
     let url = brandDir.appendingPathComponent("ico-\(size).png")
-    renderPng(size: size, to: url)
+    renderPng(size: size, to: url, opaque: false)
     return url.path
 }
 
@@ -246,4 +282,4 @@ for path in icoPngs {
     try? FileManager.default.removeItem(atPath: path)
 }
 
-print("Wrote Rowdeck icons in \(publicDir.path)")
+print("Wrote Rowdeck orange-R icons in \(publicDir.path)")

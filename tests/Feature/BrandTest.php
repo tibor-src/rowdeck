@@ -88,3 +88,21 @@ it('renders two small marks through livewire and not a third about-strip copy', 
 it('excludes the vite hot file from nativephp bundles', function () {
     expect(config('nativephp.cleanup_exclude_files'))->toContain('public/hot');
 });
+
+it('ships the orange-R source jpeg and drops the old table-row mark', function () {
+    expect(base_path('resources/brand/logo-source.jpg'))->toBeFile()
+        ->and(filesize(base_path('resources/brand/logo-source.jpg')))->toBeGreaterThan(100_000);
+
+    $mark = Blade::render('<x-mark />');
+    $favicon = file_get_contents(public_path('favicon.svg'));
+    $logo = file_get_contents(base_path('resources/brand/logo.svg'));
+
+    foreach ([$mark, $favicon, $logo] as $svg) {
+        expect($svg)->not->toContain('#0EA5E9')
+            ->and($svg)->not->toContain('#71717A')
+            ->and($svg)->toContain('#FD3F03')
+            ->and($svg)->toContain('#FDA002');
+    }
+
+    expect($mark)->not->toContain('fill="#18181B"');
+});
