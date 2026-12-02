@@ -54,7 +54,7 @@ return [
      */
     'repository' => [
         'type' => env('NATIVEPHP_REPOSITORY_TYPE', 'git'),
-        'url' => env('NATIVEPHP_REPOSITORY_URL'),
+        'url' => env('NATIVEPHP_REPOSITORY_URL', 'https://github.com/tibor-src/rowdeck'),
     ],
 
     /**
@@ -104,6 +104,20 @@ return [
     ],
 
     /**
+     * Local release notarization. Never commit these values.
+     * Apple ID fields are also read by NativePHP's afterSign hook.
+     */
+    'notary' => [
+        'apple_id' => env('NATIVEPHP_APPLE_ID'),
+        'apple_id_pass' => env('NATIVEPHP_APPLE_ID_PASS'),
+        'apple_team_id' => env('NATIVEPHP_APPLE_TEAM_ID'),
+        'keychain_profile' => env('NOTARYTOOL_KEYCHAIN_PROFILE'),
+        'api_key' => env('APPLE_API_KEY'),
+        'api_key_id' => env('APPLE_API_KEY_ID'),
+        'api_issuer' => env('APPLE_API_ISSUER'),
+    ],
+
+    /**
      * The NativePHP updater configuration.
      */
     'updater' => [
@@ -112,7 +126,7 @@ return [
          * updater will only work when your application is bundled
          * for production.
          */
-        'enabled' => env('NATIVEPHP_UPDATER_ENABLED', false),
+        'enabled' => env('NATIVEPHP_UPDATER_ENABLED', true),
 
         /**
          * Whether an available update is downloaded automatically. Set this
@@ -132,13 +146,13 @@ return [
          * Supported: "github", "s3", "spaces"
          * Note: The "s3" provider is compatible with S3-compatible services like Cloudflare R2.
          */
-        'default' => env('NATIVEPHP_UPDATER_PROVIDER', 'spaces'),
+        'default' => env('NATIVEPHP_UPDATER_PROVIDER', 'github'),
 
         'providers' => [
             'github' => [
                 'driver' => 'github',
-                'repo' => env('GITHUB_REPO'),
-                'owner' => env('GITHUB_OWNER'),
+                'repo' => env('GITHUB_REPO', 'rowdeck'),
+                'owner' => env('GITHUB_OWNER', 'tibor-src'),
                 'token' => env('GITHUB_TOKEN'),
                 'vPrefixedTagName' => env('GITHUB_V_PREFIXED_TAG_NAME', true),
                 'private' => env('GITHUB_PRIVATE', false),
